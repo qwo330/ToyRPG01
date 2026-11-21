@@ -11,8 +11,14 @@ public class ActorManager : SingletonMono<ActorManager>
     
     void Update()
     {
+        if (!GameManager.Instance.IsPlaying)
+            return;
+
         foreach (var s in buffers)
         {
+            if (!GameManager.Instance.IsPlaying)
+                break;
+
             if (entities.TryGetValue(s.EntityID, out var actor))
             {
                 actor.ApplySnapshot(s);
@@ -23,6 +29,9 @@ public class ActorManager : SingletonMono<ActorManager>
 
         foreach (var command in skillCommands)
         {
+            if (!GameManager.Instance.IsPlaying)
+                break;
+
             if (entities.TryGetValue(command.SourceID, out var actor))
             {
                 actor.ApplySkillCommand(command);
@@ -36,6 +45,9 @@ public class ActorManager : SingletonMono<ActorManager>
             processingActors.AddRange(entities.Values);
             foreach (var actor in processingActors)
             {
+                if (!GameManager.Instance.IsPlaying)
+                    break;
+
                 if (actor != null && entities.ContainsKey(actor.EntityID))
                     actor.ProcessActions();
             }
@@ -44,9 +56,28 @@ public class ActorManager : SingletonMono<ActorManager>
 
     public override void Reset()
     {
+        ClearPendingCommands();
+        LocalPlayerID = 0;
+    }
+
+    public void StopActors()
+    {
+        ClearPendingCommands();
+        using (ListPool<Actor>.Get(out var stoppingActors))
+        {
+            stoppingActors.AddRange(entities.Values);
+            foreach (var actor in stoppingActors)
+            {
+                if (actor != null)
+                    actor.StopActions();
+            }
+        }
+    }
+
+    public void ClearPendingCommands()
+    {
         buffers.Clear();
         skillCommands.Clear();
-        LocalPlayerID = 0;
     }
     
     public void AddActor(Actor actor)
@@ -87,6 +118,9 @@ public class ActorManager : SingletonMono<ActorManager>
     
     public bool AddSnapshot(ActorSnapshot s)
     {
+        if (!GameManager.Instance.IsPlaying)
+            return false;
+
         if (entities.ContainsKey(s.EntityID) == false)
         {
             MyDebug.LogWarning($"Cannot find entity ID: {s.EntityID}");
@@ -99,6 +133,9 @@ public class ActorManager : SingletonMono<ActorManager>
 
     public bool AddSkillCommand(SkillCommand command)
     {
+        if (!GameManager.Instance.IsPlaying)
+            return false;
+
         if (entities.ContainsKey(command.SourceID) == false)
         {
             MyDebug.LogWarning($"Cannot find entity ID: {command.SourceID}");

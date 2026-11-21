@@ -41,7 +41,8 @@ public class Enemy : Actor
 
     protected override void OnDeathAnimationEnd()
     {
-        ReturnToPool();
+        if (GameManager.Instance.IsPlaying)
+            ReturnToPool();
     }
 
     public override void Despawn()

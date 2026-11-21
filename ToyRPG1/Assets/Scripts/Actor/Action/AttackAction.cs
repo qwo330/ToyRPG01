@@ -61,6 +61,9 @@ public abstract class AttackAction : MonoBehaviour, IAttack, ISkillCommandHandle
 
     public void HandleSkillCommand(SkillCommand command)
     {
+        if (!CanProcess())
+            return;
+
         if (command.Sequence <= lastHandledSequence)
             return;
 
@@ -70,16 +73,16 @@ public abstract class AttackAction : MonoBehaviour, IAttack, ISkillCommandHandle
 
     public abstract void OnNormalAttackEvent();
 
+    public void ClearAttackState()
+    {
+        pendingCommands.Clear();
+        ResetAttack();
+    }
+
     protected abstract void ExecuteAttack(SkillCommand command);
 
     protected virtual void ResetAttack()
     {
-    }
-
-    void ClearAttackState()
-    {
-        pendingCommands.Clear();
-        ResetAttack();
     }
 
     protected virtual Vector3 GetFireDirection()

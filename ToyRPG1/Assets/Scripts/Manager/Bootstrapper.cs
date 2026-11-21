@@ -6,6 +6,7 @@ public class Bootstrapper : MonoBehaviour
     {
         _ = GameManager.Instance;
         _ = ActorManager.Instance;
+        _ = GameSceneManager.Instance;
         _ = CombatEventProcessor.Instance;
         _ = UIManager.Instance;
     }

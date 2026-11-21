@@ -39,7 +39,5 @@ public class Player : Actor
 
     protected override void OnDeathAnimationEnd()
     {
-        Despawn();
-        gameObject.SetActive(false);
     }
 }

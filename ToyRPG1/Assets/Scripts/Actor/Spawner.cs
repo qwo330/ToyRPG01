@@ -35,7 +35,7 @@ public class Spawner : MonoBehaviour
     MyObjectPool<Enemy> actorPool;
     CancellationTokenSource spawnCancellation;
     bool isSpawning;
-    UniTask spawnTask;
+    UniTask spawnTask = UniTask.CompletedTask;
 
 #if UNITY_EDITOR
     int nameIndex;
@@ -81,11 +81,16 @@ public class Spawner : MonoBehaviour
         PlaySpawner();
     }
 
-    public async UniTask StopAndReturnActorsAsync(CancellationToken cancellationToken)
+    public async UniTask StopSpawningAsync(CancellationToken cancellationToken)
     {
         StopSpawner();
         await spawnTask;
         cancellationToken.ThrowIfCancellationRequested();
+    }
+
+    public async UniTask StopAndReturnActorsAsync(CancellationToken cancellationToken)
+    {
+        await StopSpawningAsync(cancellationToken);
 
         for (var i = spawnedActors.Count - 1; i >= 0; i--)
         {
@@ -108,6 +113,9 @@ public class Spawner : MonoBehaviour
 
     void PlaySpawner()
     {
+        if (!GameManager.Instance.IsPlaying)
+            return;
+
         if (actorPool == null)
         {
             MyDebug.LogError("Spawner is not set");
@@ -122,7 +130,7 @@ public class Spawner : MonoBehaviour
         spawnCancellation = new CancellationTokenSource();
         isSpawning = true;
 
-        spawnTask = StartSpawn(spawnCancellation.Token).Preserve();
+        spawnTask = StartSpawn(spawnCancellation.Token).ToAsyncLazy().Task;
         spawnTask.Forget();
     }
 

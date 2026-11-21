@@ -5,9 +5,12 @@ using Cysharp.Threading.Tasks;
 using R3;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnitySceneManager = UnityEngine.SceneManagement.SceneManager;
 
 public class GameManager : SingletonMono<GameManager>
 {
+    public event Action OnGameOverCompleted;
+
     EGameState currentState;
     public EGameState CurrentSate => currentState;
     public bool IsPlaying => currentState == EGameState.Play;
@@ -58,13 +61,13 @@ public class GameManager : SingletonMono<GameManager>
 
     void Start()
     {
-        SceneManager.sceneLoaded += OnSceneLoaded;
-        StartScene(SceneManager.GetActiveScene());
+        UnitySceneManager.sceneLoaded += OnSceneLoaded;
+        StartScene(UnitySceneManager.GetActiveScene());
     }
 
     void OnDestroy()
     {
-        SceneManager.sceneLoaded -= OnSceneLoaded;
+        UnitySceneManager.sceneLoaded -= OnSceneLoaded;
         playerDeathSubscription?.Dispose();
         playerDeathSubscription = null;
     }
@@ -114,12 +117,10 @@ public class GameManager : SingletonMono<GameManager>
 
     async UniTask GameOverAsync(CancellationToken cancellationToken)
     {
-        var scenePath = SceneManager.GetActiveScene().path;
         var cleanupTasks = new (string Name, Func<CancellationToken, UniTask> ExecuteAsync)[]
         {
-            ("Return spawned monsters", ReturnSpawnedActorsAsync),
-            ("Reset actor commands", ResetActorCommandsAsync),
-            ("Clear scene registrations", ClearSceneRegistrationsAsync)
+            ("Stop spawners", StopSpawnersAsync),
+            ("Stop actor commands", StopActorCommandsAsync)
         };
 
         string currentTask = "Wait for actor processing";
@@ -133,13 +134,10 @@ public class GameManager : SingletonMono<GameManager>
                 await task.ExecuteAsync(cancellationToken);
             }
 
-            currentTask = "Reload scene";
-#if UNITY_EDITOR
-            await UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
-                scenePath, new LoadSceneParameters(LoadSceneMode.Single));
-#else
-            await SceneManager.LoadSceneAsync(scenePath, LoadSceneMode.Single);
-#endif
+            cancellationToken.ThrowIfCancellationRequested();
+            currentState = EGameState.GameOver;
+            currentTask = "Notify game over completed";
+            OnGameOverCompleted?.Invoke();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -147,6 +145,26 @@ public class GameManager : SingletonMono<GameManager>
         catch (Exception exception)
         {
             MyDebug.LogError($"Game over failed at '{currentTask}': {exception}");
+        }
+    }
+
+    public async UniTask CleanupGameAsync(CancellationToken cancellationToken = default)
+    {
+        if (currentState != EGameState.GameOver)
+            throw new InvalidOperationException("Game over must complete before cleanup.");
+
+        await ReturnSpawnedActorsAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        ResetManagers();
+        await ClearSceneRegistrationsAsync(cancellationToken);
+    }
+
+    async UniTask StopSpawnersAsync(CancellationToken cancellationToken)
+    {
+        foreach (var spawner in spawnerList)
+        {
+            if (spawner != null)
+                await spawner.StopSpawningAsync(cancellationToken);
         }
     }
 
@@ -159,9 +177,9 @@ public class GameManager : SingletonMono<GameManager>
         }
     }
 
-    UniTask ResetActorCommandsAsync(CancellationToken cancellationToken)
+    UniTask StopActorCommandsAsync(CancellationToken cancellationToken)
     {
-        ResetManagers();
+        ActorManager.Instance.StopActors();
         return UniTask.CompletedTask;
     }
 
@@ -227,4 +245,5 @@ public enum EGameState
     None,
     Play,
     Stop,
+    GameOver,
 }

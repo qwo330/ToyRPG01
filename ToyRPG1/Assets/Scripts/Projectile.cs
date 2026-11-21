@@ -13,7 +13,7 @@ public class Projectile : MonoBehaviour
     Vector3 direction;
     Actor owner;
     int power;
-    bool isPlaying;
+    bool isFired;
     
     bool IsInvaildRange => (transform.position - startPoint).sqrMagnitude > sqrEffectiveRange;
     
@@ -25,7 +25,7 @@ public class Projectile : MonoBehaviour
 
     void FixedUpdate()
     {
-        if (isPlaying == false)
+        if (!isFired || !GameManager.Instance.IsPlaying)
         {
             return;
         }
@@ -41,7 +41,7 @@ public class Projectile : MonoBehaviour
 
     void OnTriggerEnter(Collider other)
     {
-        if (!isPlaying)
+        if (!isFired || !GameManager.Instance.IsPlaying)
             return;
 
         var target = other.GetComponentInParent<Actor>();
@@ -71,11 +71,14 @@ public class Projectile : MonoBehaviour
         this.power = power;
         this.owner = owner;
         
-        isPlaying = true;
+        isFired = true;
     }
     
     public void Hit(Actor target, Vector3 hitPoint)
     {
+        if (!isFired || !GameManager.Instance.IsPlaying)
+            return;
+
         if (target == null)
         {
             MyDebug.LogError("Target is Null");
@@ -101,7 +104,7 @@ public class Projectile : MonoBehaviour
     
     void OnReturnToPool()
     {
-        isPlaying = false;
+        isFired = false;
         owner = null;
 
         if (pool == null)

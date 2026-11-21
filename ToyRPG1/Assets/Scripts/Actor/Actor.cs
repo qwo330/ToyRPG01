@@ -15,7 +15,7 @@ public abstract class Actor : MonoBehaviour
     public ActorSnapshot Snapshot { get; private set; }
     public bool IsDead { get; private set; }
     public bool IsSpawned { get; private set; }
-    public virtual bool CanAct => IsSpawned && isActiveAndEnabled && !IsDead;
+    public virtual bool CanAct => IsSpawned && isActiveAndEnabled && !IsDead && GameManager.Instance.IsPlaying;
 
     public Observable<ActorSpawnEvent> OnSpawned => spawnedSubject;
     public Observable<ActorDespawnEvent> OnDespawned => despawnedSubject;
@@ -116,7 +116,7 @@ public abstract class Actor : MonoBehaviour
 
     public void ApplySnapshot(ActorSnapshot s)
     {
-        if (IsDead || Snapshot.DataIndex >= s.DataIndex)
+        if (!CanAct || Snapshot.DataIndex >= s.DataIndex)
             return;
         
         Snapshot = s;
@@ -142,10 +142,25 @@ public abstract class Actor : MonoBehaviour
 
     public void ApplySkillCommand(SkillCommand command)
     {
+        if (!CanAct)
+            return;
+
         foreach (var handler in skillCommandHandlers)
         {
             handler.HandleSkillCommand(command);
         }
+    }
+
+    public void StopActions()
+    {
+        foreach (var action in actions)
+        {
+            if (action is AttackAction attack)
+                attack.ClearAttackState();
+        }
+
+        if (!IsDead)
+            ResetActorSnapshot();
     }
 
     protected void ResetActorSnapshot(ActorState state = ActorState.Idle)
@@ -187,7 +202,7 @@ public abstract class Actor : MonoBehaviour
 
     public virtual void TakeDamage(DamageInfo damageInfo)
     {
-        if (IsDead)
+        if (!CanAct)
             return;
 
         var damage = Mathf.Max(0, damageInfo.Amount);
