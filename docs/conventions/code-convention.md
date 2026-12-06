@@ -5,14 +5,17 @@
 ## 네이밍
 
 - 클래스, 파일명: PascalCase
-- public 메서드, 프로퍼티: PascalCase
-- private 필드: _camelCase
+- UI 클래스, 파일명: UI 접두어
+- public 멤버, 프로퍼티: PascalCase
+- private 멤버: _camelCase
 - 로컬 변수, 파라미터: camelCase
+- 로컬 함수는 `LF` 접두어 뒤에 PascalCase를 사용한다 (`LFOnFinished`).
 - enum, enum 값: PascalCase
 - 인터페이스: I 접두어
 
 ## 기본 원칙
 
+- 프로젝트 UI 텍스트에는 TextMeshPro를 사용한다. 씬과 프리팹에 `TextMeshProUGUI`를 배치하고, 코드에서는 `TMP_Text`를 참조한다.
 - 접근 제한자보다 Unity lifecycle과 호출 흐름을 우선한다.
 - 외부에서 사용하는 event, property, public method는 private 구현보다 위에 둔다.
 - 필드는 선언적 특성(상수, 정적, 읽기 전용, 직렬화 등)에 따라 그룹화한다.
