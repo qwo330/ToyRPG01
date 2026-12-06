@@ -59,6 +59,8 @@ public class SingletonMono<T> : MonoBehaviour where T : MonoBehaviour
 
     bool isInitialized;
 
+    public static bool HasInstance => !applicationIsQuitting && instance != null;
+
     void Awake()
     {
         InitializeSingleton();
