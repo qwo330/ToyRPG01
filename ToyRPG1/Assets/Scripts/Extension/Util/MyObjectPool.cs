@@ -50,7 +50,7 @@ public class MyObjectPool<T> where T : MonoBehaviour
     
     T CreatePooledItem()
     {
-        var source = prefab != null ? prefab : AddressableTool.LoadAsset<T>(assetAddress);
+        var source = prefab != null ? prefab : AssetLoader.Load<T>(assetAddress);
         if (source == null)
         {
             MyDebug.LogError($"Cannot create pooled item. Source is null: {typeof(T).Name}, {assetAddress}");
