@@ -2688,6 +2688,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Magician
       objectReference: {fileID: 0}
+    - target: {fileID: 5475447762189581824, guid: 2f187d9f8fe78774ab0dd06bb9cd1378, type: 3}
+      propertyPath: localPlayer
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 2f187d9f8fe78774ab0dd06bb9cd1378, type: 3}
 --- !u!1001 &3513585684690768479

@@ -114,3 +114,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6d8e22f5529046559c4b64eaf18e2470, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UIWorldOverlayCanvas
+  _healthBarPrefab: {fileID: 1783981906167397397, guid: 4997cbb67e61ae84fa844195df131845, type: 3}

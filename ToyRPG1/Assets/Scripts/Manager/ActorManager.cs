@@ -70,7 +70,12 @@ public class ActorManager : SingletonMono<ActorManager>
         return entities.GetValueOrDefault(entityID);
     }
 
-    public Actor GetLocalPlayer() => GetActor(LocalPlayerID);
+    public Player GetLocalPlayer() => GetActor(LocalPlayerID) as Player;
+
+    public void SetLocalPlayer(Player player)
+    {
+        LocalPlayerID = player.EntityID;
+    }
     
     public void AddSnapshots(List<ActorSnapshot> snapshots)
     {

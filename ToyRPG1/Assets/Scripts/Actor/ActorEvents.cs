@@ -8,12 +8,16 @@ public readonly struct ActorSpawnEvent
         Position = position;
         Rotation = rotation;
         Snapshot = snapshot;
+        CurrentHP = actor.HP;
+        MaxHP = actor.MaxHP;
     }
 
     public Actor Actor { get; }
     public Vector3 Position { get; }
     public Quaternion Rotation { get; }
     public ActorSnapshot Snapshot { get; }
+    public int CurrentHP { get; }
+    public int MaxHP { get; }
 }
 
 public readonly struct ActorDespawnEvent
@@ -70,17 +74,17 @@ public readonly struct ActorDeadEvent
 
 public readonly struct ActorHPChangedEvent
 {
-    public ActorHPChangedEvent(Actor actor, Actor source, int previousHP, int currentHP, int maxHP)
+    public ActorHPChangedEvent(Actor actor, Actor instigator, int previousHP, int currentHP, int maxHP)
     {
         Actor = actor;
-        Source = source;
+        Instigator = instigator;
         PreviousHP = previousHP;
         CurrentHP = currentHP;
         MaxHP = maxHP;
     }
 
     public Actor Actor { get; }
-    public Actor Source { get; }
+    public Actor Instigator { get; }
     public int PreviousHP { get; }
     public int CurrentHP { get; }
     public int MaxHP { get; }

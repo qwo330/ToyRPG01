@@ -6,6 +6,9 @@ public class Player : Actor
     [SerializeField] bool localPlayer;
     [SerializeField] MoveController moveController;
 
+    public bool IsLocalPlayer => localPlayer;
+    public int? PartyId { get; set; }
+
     void Start()
     {
         Spawn();
@@ -14,7 +17,8 @@ public class Player : Actor
     public override void Spawn()
     {
         base.Spawn();
-        ActorManager.Instance.LocalPlayerID = EntityID;
+        if (IsLocalPlayer)
+            ActorManager.Instance.SetLocalPlayer(this);
     }
 
     protected override void Init()

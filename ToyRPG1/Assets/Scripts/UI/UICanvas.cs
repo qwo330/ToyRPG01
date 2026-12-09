@@ -4,12 +4,12 @@ using UnityEngine;
 [RequireComponent(typeof(Canvas))]
 public abstract class UICanvas : MonoBehaviour
 {
-    private void OnEnable()
+    protected virtual void OnEnable()
     {
         UIManager.Instance.RegisterCanvas(this);
     }
 
-    private void OnDisable()
+    protected virtual void OnDisable()
     {
         if (UIManager.HasInstance)
             UIManager.Instance.UnregisterCanvas(this);

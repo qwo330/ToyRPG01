@@ -697,6 +697,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 3056331328780513989, guid: 03f9b45d87de6824c801dd97f820330f, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3056331328780513989, guid: 03f9b45d87de6824c801dd97f820330f, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 4921813035324633070, guid: 03f9b45d87de6824c801dd97f820330f, type: 3}
       propertyPath: m_Name
       value: GameScreenCanvas
@@ -837,6 +845,10 @@ PrefabInstance:
     - target: {fileID: 3362591354650287453, guid: 2f187d9f8fe78774ab0dd06bb9cd1378, type: 3}
       propertyPath: m_Name
       value: Magician
+      objectReference: {fileID: 0}
+    - target: {fileID: 5475447762189581824, guid: 2f187d9f8fe78774ab0dd06bb9cd1378, type: 3}
+      propertyPath: localPlayer
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

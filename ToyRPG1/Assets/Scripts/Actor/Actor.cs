@@ -239,7 +239,9 @@ public abstract class Actor : MonoBehaviour
         ResetActorSnapshot();
         IsSpawned = true;
         ActorManager.Instance.AddActor(this);
-        spawnedSubject.OnNext(new ActorSpawnEvent(this, transform.position, transform.rotation, Snapshot));
+        var change = new ActorSpawnEvent(this, transform.position, transform.rotation, Snapshot);
+        CombatEventProcessor.Instance?.Process(change);
+        spawnedSubject.OnNext(change);
     }
 
     public virtual void Despawn()
@@ -253,8 +255,13 @@ public abstract class Actor : MonoBehaviour
             return;
 
         IsSpawned = false;
-        ActorManager.Instance?.RemoveActor(this);
-        despawnedSubject.OnNext(new ActorDespawnEvent(this, Snapshot));
+        if (ActorManager.HasInstance)
+            ActorManager.Instance.RemoveActor(this);
+        
+        var e = new ActorDespawnEvent(this, Snapshot);
+        if (CombatEventProcessor.HasInstance)
+            CombatEventProcessor.Instance.Process(e);
+        despawnedSubject.OnNext(e);
     }
 
     bool TryDead(Actor attacker, int previousHP, int damage)
@@ -267,7 +274,10 @@ public abstract class Actor : MonoBehaviour
         ActorManager.Instance.RemoveActor(this);
         SetDeathLayer();
         ResetActorSnapshot(ActorState.Dead);
-        deadSubject.OnNext(new ActorDeadEvent(this, attacker, damage, previousHP, HP, MaxHP));
+        
+        var e = new ActorDeadEvent(this, attacker, damage, previousHP, HP, MaxHP);
+        CombatEventProcessor.Instance?.Process(e);
+        deadSubject.OnNext(e);
 
         if (actorAnimator == null || !actorAnimator.HasDeathAnimationEndEvent())
             OnDeathAnimationEndEvent();
@@ -306,12 +316,14 @@ public abstract class Actor : MonoBehaviour
         originalLayers.Clear();
     }
 
-    void PublishHealthChanged(Actor source, int previousHP, int currentHP)
+    void PublishHealthChanged(Actor instigator, int previousHP, int currentHP)
     {
         if (previousHP == currentHP)
             return;
 
-        healthChangedSubject.OnNext(new ActorHPChangedEvent(this, source, previousHP, currentHP, MaxHP));
+        var e = new ActorHPChangedEvent(this, instigator, previousHP, currentHP, MaxHP);
+        CombatEventProcessor.Instance?.Process(e);
+        healthChangedSubject.OnNext(e);
     }
 
     void PublishSnapshotChanged()

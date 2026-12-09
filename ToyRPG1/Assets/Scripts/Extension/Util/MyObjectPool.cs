@@ -77,6 +77,12 @@ public class MyObjectPool<T> where T : MonoBehaviour
         if (item == null)
             return;
 
+        if (item is IPoolReturnReceiver receiver)
+        {
+            receiver.BindPoolReturn(() => Pool.Release(item));
+            return;
+        }
+
         item.gameObject.SetActive(true);
     }
     
@@ -90,4 +96,9 @@ public class MyObjectPool<T> where T : MonoBehaviour
         // Destroy(item.gameObject);
         Object.Destroy(item.gameObject);
     }
+}
+
+internal interface IPoolReturnReceiver
+{
+    void BindPoolReturn(Action returnToPool);
 }
