@@ -4,8 +4,10 @@ public class ProjectileAttackAction : AttackAction
 {
     [SerializeField] Projectile projectilePrefab;
     [SerializeField] Transform attackPoint;
+    [SerializeField] PooledParticleEffect hitEffectPrefab;
 
     MyObjectPool<Projectile> projectilePool;
+    MyObjectPool<PooledParticleEffect> hitEffectPool;
     int pendingAttackCount;
 
     protected override void Awake()
@@ -29,10 +31,17 @@ public class ProjectileAttackAction : AttackAction
         }
     }
 
+    void OnDestroy()
+    {
+        hitEffectPool?.Pool.Clear();
+    }
+
     public override void Init(ActorData data)
     {
         base.Init(data);
         EnsureProjectilePool();
+        if (hitEffectPrefab != null)
+            hitEffectPool = new MyObjectPool<PooledParticleEffect>(hitEffectPrefab);
     }
 
     public override void OnNormalAttackEvent()
@@ -50,7 +59,7 @@ public class ProjectileAttackAction : AttackAction
 
         projectile.Pool = projectilePool;
         projectile.transform.SetPositionAndRotation(attackPoint.position, GetProjectileRotation(direction));
-        projectile.Play(direction, AttackPower, Actor);
+        projectile.Play(direction, AttackPower, Actor, hitEffectPool);
     }
 
     protected override void ExecuteAttack(SkillCommand command)

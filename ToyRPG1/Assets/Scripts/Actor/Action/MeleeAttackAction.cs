@@ -4,6 +4,7 @@ using UnityEngine;
 public class MeleeAttackAction : AttackAction
 {
     [SerializeField] Transform attackPoint;
+    [SerializeField] PooledParticleEffect _hitEffectPrefab;
     [SerializeField] LayerMask targetLayers;
     [SerializeField] float hitRadius = 0.5f;
     [SerializeField] int hitMaxCount = 8;
@@ -11,6 +12,12 @@ public class MeleeAttackAction : AttackAction
     Collider[] hitColliders;
     readonly HashSet<Actor> hitActors = new();
     int pendingHitCount;
+    MyObjectPool<PooledParticleEffect> _hitEffectPool;
+
+    void OnDestroy()
+    {
+        _hitEffectPool?.Pool.Clear();
+    }
 
     protected override void Awake()
     {
@@ -60,7 +67,14 @@ public class MeleeAttackAction : AttackAction
             if (target == null || target == Actor || target.IsDead || !hitActors.Add(target))
                 continue;
 
-            target.TakeDamage(new DamageInfo(Actor, AttackPower, target.transform.position));
+            var hitPoint = collider.ClosestPoint(attackPoint.position);
+            var previousHP = target.HP;
+            target.TakeDamage(new DamageInfo(Actor, AttackPower, hitPoint));
+            if (target.HP < previousHP && _hitEffectPrefab != null)
+            {
+                _hitEffectPool ??= new MyObjectPool<PooledParticleEffect>(_hitEffectPrefab);
+                PooledParticleEffect.PlayFromPool(_hitEffectPool, hitPoint);
+            }
         }
 
         System.Array.Clear(hitColliders, 0, hitColliders.Length);

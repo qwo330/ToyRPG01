@@ -18,6 +18,7 @@ public class Projectile : MonoBehaviour
     bool IsInvaildRange => (transform.position - startPoint).sqrMagnitude > sqrEffectiveRange;
     
     MyObjectPool<Projectile> pool;
+    MyObjectPool<PooledParticleEffect> hitEffectPool;
     public MyObjectPool<Projectile> Pool
     {
         set => pool = value;
@@ -66,10 +67,16 @@ public class Projectile : MonoBehaviour
 
     public void Play(Vector3 direction, int power, Actor owner)
     {
+        Play(direction, power, owner, null);
+    }
+
+    public void Play(Vector3 direction, int power, Actor owner, MyObjectPool<PooledParticleEffect> hitEffectPool)
+    {
         this.startPoint = transform.position;
         this.direction = direction;
         this.power = power;
         this.owner = owner;
+        this.hitEffectPool = hitEffectPool;
         
         isFired = true;
     }
@@ -93,7 +100,11 @@ public class Projectile : MonoBehaviour
             MyDebug.LogError("Power is not set");
         }
         
+        var previousHP = target.HP;
         target.TakeDamage(new DamageInfo(owner, power, hitPoint));
+        if (target.HP < previousHP && hitEffectPool != null)
+            PooledParticleEffect.PlayFromPool(hitEffectPool, hitPoint);
+
         OnReturnToPool();
     }
 
@@ -106,6 +117,7 @@ public class Projectile : MonoBehaviour
     {
         isFired = false;
         owner = null;
+        hitEffectPool = null;
 
         if (pool == null)
         {

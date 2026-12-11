@@ -177,6 +177,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MeleeAttackAction
   attackPoint: {fileID: 5891663944956204146}
+  _hitEffectPrefab: {fileID: 114987654321001, guid: 0d784d8490c54d768ac68a7bb020e595, type: 3}
   targetLayers:
     serializedVersion: 2
     m_Bits: 8

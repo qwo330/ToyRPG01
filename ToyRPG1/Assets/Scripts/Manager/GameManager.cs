@@ -26,6 +26,7 @@ public class GameManager : SingletonMono<GameManager>
     IDisposable playerDeathSubscription;
     int startedSceneHandle = -1;
     bool isGameOver;
+    bool isRestarting;
     
     public bool HasMapData(int x, int z) => heightMapData.ContainsKey((x, z));
     
@@ -225,17 +226,35 @@ public class GameManager : SingletonMono<GameManager>
     
     void GetPlayerInput()
     {
-        if (Input.GetKeyDown(KeyCode.Alpha1)) // Keypad1
+        if (currentState == EGameState.GameOver && !isRestarting && Input.GetKeyDown(KeyCode.R))
         {
-            MyDebug.LogError("1");
+            RestartGameAsync(destroyCancellationToken).Forget();
+            return;
         }
-        else if (Input.GetKeyDown(KeyCode.Alpha2))
+    }
+
+    async UniTask RestartGameAsync(CancellationToken cancellationToken)
+    {
+        if (currentState != EGameState.GameOver || isRestarting)
+            return;
+
+        isRestarting = true;
+        try
         {
-            MyDebug.LogError("2");
+            await CleanupGameAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            await GameSceneManager.Instance.ReloadCurrentSceneAsync();
         }
-        else if (Input.GetKeyDown(KeyCode.Alpha3))
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            MyDebug.LogError("3");
+        }
+        catch (Exception exception)
+        {
+            MyDebug.LogError($"Game restart failed: {exception}");
+        }
+        finally
+        {
+            isRestarting = false;
         }
     }
 }

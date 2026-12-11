@@ -92,7 +92,7 @@ CharacterController:
   m_Height: 1
   m_Radius: 0.3
   m_SlopeLimit: 45
-  m_StepOffset: 0.2
+  m_StepOffset: 0
   m_SkinWidth: 0.08
   m_MinMoveDistance: 0.001
   m_Center: {x: 0, y: 0.5, z: 0}
@@ -166,6 +166,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectileAttackAction
   projectilePrefab: {fileID: 4365711112982892642, guid: d39f07caa24f6cf44b594176f30afa1b, type: 3}
   attackPoint: {fileID: 4981659018673241104}
+  hitEffectPrefab: {fileID: 114987654321001, guid: e407c4c71b4a4a4299e9852ba0d4ad40, type: 3}
 --- !u!114 &6758737162077734291
 MonoBehaviour:
   m_ObjectHideFlags: 0
