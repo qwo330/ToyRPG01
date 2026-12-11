@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using System;
@@ -104,6 +104,11 @@ public static class MyUtil
 
 public static class VectorExtensions
 {
+    public static bool ExceedsTolerance(this Vector3 position, Vector3 other, float toleranceSqr)
+    {
+        return (position - other).sqrMagnitude > toleranceSqr;
+    }
+
     public static void SetY(this ref Vector3 vector, float y)
     {
         vector.y = y;
@@ -112,6 +117,11 @@ public static class VectorExtensions
 
 public static class QuaternionExtensions
 {
+    public static bool ExceedsTolerance(this Quaternion rotation, Quaternion other, float toleranceDegrees)
+    {
+        return Quaternion.Angle(rotation, other) > toleranceDegrees;
+    }
+
     public static Quaternion SafeLookRotation(Vector3 dir, Quaternion fallback)
     {
         return dir.sqrMagnitude < 0.001f ? fallback : Quaternion.LookRotation(dir);

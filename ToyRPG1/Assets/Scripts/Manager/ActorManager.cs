@@ -4,7 +4,7 @@ using UnityEngine.Pool;
 public class ActorManager : SingletonMono<ActorManager>
 {
     readonly Dictionary<int, Actor> entities = new();
-    readonly List<ActorSnapshot> buffers = new();
+    readonly Queue<ActorSnapshot> buffers = new();
     readonly List<SkillCommand> skillCommands = new();
 
     public int LocalPlayerID;
@@ -14,18 +14,7 @@ public class ActorManager : SingletonMono<ActorManager>
         if (!GameManager.Instance.IsPlaying)
             return;
 
-        foreach (var s in buffers)
-        {
-            if (!GameManager.Instance.IsPlaying)
-                break;
-
-            if (entities.TryGetValue(s.EntityID, out var actor))
-            {
-                actor.ApplySnapshot(s);
-            }
-        }
-        
-        buffers.Clear();
+        ApplyPendingSnapshots();
 
         foreach (var command in skillCommands)
         {
@@ -40,6 +29,9 @@ public class ActorManager : SingletonMono<ActorManager>
 
         skillCommands.Clear();
 
+        // 스킬 시작 상태를 적용한 뒤 액션을 실행한다.
+        ApplyPendingSnapshots();
+
         using (ListPool<Actor>.Get(out var processingActors))
         {
             processingActors.AddRange(entities.Values);
@@ -52,6 +44,8 @@ public class ActorManager : SingletonMono<ActorManager>
                     actor.ProcessActions();
             }
         }
+
+        ApplyPendingSnapshots();
     }
 
     public override void Reset()
@@ -121,13 +115,13 @@ public class ActorManager : SingletonMono<ActorManager>
         if (!GameManager.Instance.IsPlaying)
             return false;
 
-        if (entities.ContainsKey(s.EntityID) == false)
+        if (!entities.ContainsKey(s.EntityID))
         {
             MyDebug.LogWarning($"Cannot find entity ID: {s.EntityID}");
             return false;
         }
 
-        buffers.Add(s);
+        buffers.Enqueue(s);
         return true;
     }
 
@@ -144,5 +138,30 @@ public class ActorManager : SingletonMono<ActorManager>
 
         skillCommands.Add(command);
         return true;
+    }
+
+    void ApplyPendingSnapshots()
+    {
+        while (buffers.TryDequeue(out var snapshot))
+        {
+            if (!GameManager.Instance.IsPlaying)
+            {
+                buffers.Clear();
+                return;
+            }
+
+            if (!entities.TryGetValue(snapshot.EntityID, out var actor) || actor == null || !actor.CanAct)
+                continue;
+
+            if (snapshot.IsServerSnapshot && snapshot.ServerTick != 0)
+            {
+                if (snapshot.ServerTick <= actor.LastAppliedServerTick)
+                    continue;
+
+                actor.LastAppliedServerTick = snapshot.ServerTick;
+            }
+
+            actor.ApplySnapshot(snapshot);
+        }
     }
 }

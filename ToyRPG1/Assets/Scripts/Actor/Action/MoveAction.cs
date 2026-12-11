@@ -13,12 +13,14 @@ public interface IMove : IAction
 public struct ActorSnapshot
 {
     public int EntityID;
-    public uint DataIndex;
+    public uint ServerTick; // 0이면 서버 틱이 지정되지 않은 스냅샷.
     
-    public Vector3 Position;
+    public Vector3 Position; // World-space position.
     public Quaternion Rotation;
     public ActorState State;
     public int Combo;
+
+    internal bool IsServerSnapshot;
 }
 
 // public static class ActionExtensions

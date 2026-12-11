@@ -9,7 +9,6 @@ public class Enemy : Actor
 
     MyObjectPool<Enemy> pool;
     Action<Enemy> released;
-    RemoteMoveController moveController;
     MonsterBrain brain;
 
     protected override void Init()
@@ -73,10 +72,8 @@ public class Enemy : Actor
         if (!TryGetComponent<ActorAnimator>(out _))
             gameObject.AddComponent<ActorAnimator>();
 
-        if (moveController == null && !TryGetComponent(out moveController))
-            moveController = gameObject.AddComponent<RemoteMoveController>();
-
-        moveController.AllowRelocation = false;
+        if (!TryGetComponent<RemoteMoveController>(out _))
+            gameObject.AddComponent<RemoteMoveController>();
 
         if (brain == null && !TryGetComponent(out brain))
             brain = gameObject.AddComponent<MonsterBrain>();

@@ -26,6 +26,7 @@ public abstract class Actor : MonoBehaviour
 
     protected bool IsInitialized { get; private set; }
     protected bool IsDeathFinalized { get; private set; }
+    internal uint LastAppliedServerTick { get; set; }
 
     readonly List<IAction> actions = new();
     readonly List<ISkillCommandHandler> skillCommandHandlers = new();
@@ -116,9 +117,9 @@ public abstract class Actor : MonoBehaviour
 
     public void ApplySnapshot(ActorSnapshot s)
     {
-        if (!CanAct || Snapshot.DataIndex >= s.DataIndex)
+        if (!CanAct)
             return;
-        
+
         Snapshot = s;
 
         foreach (var action in actions)
@@ -173,7 +174,6 @@ public abstract class Actor : MonoBehaviour
         Snapshot = new ActorSnapshot
         {
             EntityID = EntityID,
-            DataIndex = Snapshot.DataIndex + 1,
             Position = position,
             Rotation = rotation,
             State = state
@@ -249,6 +249,7 @@ public abstract class Actor : MonoBehaviour
         if (IsSpawned)
             return;
 
+        LastAppliedServerTick = 0;
         InitializeIfNeeded();
         ResetHealth();
         ResetActorSnapshot();

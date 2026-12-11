@@ -1,10 +1,8 @@
 using UnityEngine;
 
-[RequireComponent(typeof(PlayerInput))]
 public class Player : Actor
 {
     [SerializeField] bool localPlayer;
-    [SerializeField] MoveController moveController;
 
     public bool IsLocalPlayer => localPlayer;
     public int? PartyId { get; set; }
@@ -26,12 +24,16 @@ public class Player : Actor
         if (!TryGetComponent<AttackAction>(out _))
             MyDebug.LogError($"Cannot find AttackAction component on {gameObject.name}");
 
-        if (moveController == null)
+        if (localPlayer)
         {
-            if (localPlayer)
-                moveController = GetComponent<LocalMoveController>();
-            else
-                moveController = GetComponent<RemoteMoveController>();
+            if (!TryGetComponent<LocalMoveController>(out _))
+                gameObject.AddComponent<LocalMoveController>();
+            if (!TryGetComponent<PlayerInput>(out _))
+                gameObject.AddComponent<PlayerInput>();
+        }
+        else if (!TryGetComponent<RemoteMoveController>(out _))
+        {
+            gameObject.AddComponent<RemoteMoveController>();
         }
 
         base.Init();

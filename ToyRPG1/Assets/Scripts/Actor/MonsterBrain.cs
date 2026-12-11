@@ -278,7 +278,7 @@ public class MonsterBrain : MonoBehaviour
         }
 
         var pos = target.transform.position;
-        if (GetHorizontalSqrDistance(pos, lastChaseTargetPosition) < GlobalValues.HMoveThresholdSqr)
+        if (GetHorizontalSqrDistance(pos, lastChaseTargetPosition) < GlobalValues.HorizontalMoveToleranceSqr)
             return;
 
         SendChaseCommand();
@@ -382,13 +382,9 @@ public class MonsterBrain : MonoBehaviour
         if (!force && !ShouldSend(command))
             return;
 
-        var currentIndex = enemy.Snapshot.DataIndex;
-        var nextIndex = currentIndex == 0 ? 1 : currentIndex + 1;
-
         ActorSnapshot snapshot = new()
         {
             EntityID = enemy.EntityID,
-            DataIndex = nextIndex,
             Position = command.MoveDirection,
             Rotation = command.LookRotation,
             State = command.State
@@ -403,10 +399,10 @@ public class MonsterBrain : MonoBehaviour
         if (command.State != lastCommand.State)
             return true;
 
-        if (GetHorizontalSqrDistance(command.MoveDirection, lastCommand.MoveDirection) > GlobalValues.HMoveThresholdSqr)
+        if (GetHorizontalSqrDistance(command.MoveDirection, lastCommand.MoveDirection) > GlobalValues.HorizontalMoveToleranceSqr)
             return true;
 
-        if (Quaternion.Angle(command.LookRotation, lastCommand.LookRotation) > GlobalValues.RotationAngleThreshold)
+        if (Quaternion.Angle(command.LookRotation, lastCommand.LookRotation) > GlobalValues.CommandRotationToleranceDegrees)
             return true;
 
         return false;

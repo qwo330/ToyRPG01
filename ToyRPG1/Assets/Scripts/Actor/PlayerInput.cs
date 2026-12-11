@@ -2,6 +2,8 @@ using System;
 using R3;
 using UnityEngine;
 
+[DefaultExecutionOrder(-10)]
+[RequireComponent(typeof(LocalMoveController))]
 public class PlayerInput : MonoBehaviour
 {
     const int BasicAttackSkillID = 0;
@@ -13,6 +15,7 @@ public class PlayerInput : MonoBehaviour
     Player player;
     ActorScanner scanner;
     Actor target;
+    LocalMoveController localMoveController;
     uint nextSkillSequence;
 
     void Start()
@@ -20,6 +23,7 @@ public class PlayerInput : MonoBehaviour
         if (gameObject.TryGetComponent<Player>(out var p))
         {
             player = p;
+            localMoveController = GetComponent<LocalMoveController>();
 
             if (!gameObject.TryGetComponent(out scanner))
             {
@@ -74,24 +78,8 @@ public class PlayerInput : MonoBehaviour
             finalCommand = commands[i];
         }
 
-        var currentIndex = player.Snapshot.DataIndex;
-        var nextIndex = currentIndex == 0 ? 1 : currentIndex + 1;
-        
-        var snapshotPosition = finalCommand.State == ActorState.Move
-            ? finalCommand.MoveDirection
-            : transform.position;
-
-        ActorSnapshot s = new()
-        {
-            EntityID = player.EntityID,
-            DataIndex = nextIndex,
-            Position = snapshotPosition,
-            Rotation = finalCommand.LookRotation,
-            State = finalCommand.State,
-            Combo = attackState.Combo
-        };
-        
-        ActorManager.Instance.AddSnapshot(s);
+        localMoveController.SubmitInput(finalCommand, attackState.Combo);
+        FakeGameServer.SubmitInput(player.EntityID, finalCommand, attackState.Combo);
 
         if (attackState.IsComboStartedThisTick)
         {

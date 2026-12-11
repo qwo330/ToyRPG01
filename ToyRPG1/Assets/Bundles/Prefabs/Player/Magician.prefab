@@ -44,9 +44,7 @@ GameObject:
   - component: {fileID: 3362591354650287455}
   - component: {fileID: 3362591354650287454}
   - component: {fileID: 4851861714018023786}
-  - component: {fileID: 482342312670664267}
   - component: {fileID: 5475447762189581824}
-  - component: {fileID: 5278656439086062397}
   - component: {fileID: 6422355477893114301}
   - component: {fileID: 6758737162077734291}
   - component: {fileID: 563460630799906634}
@@ -137,18 +135,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: de49a9b9f88abee459f4cef7431961ea, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ActorAnimator
---- !u!114 &482342312670664267
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3362591354650287453}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d222d26970345eb498a23214cc49f555, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerInput
 --- !u!114 &5475447762189581824
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -166,19 +152,6 @@ MonoBehaviour:
   MaxHP: 0
   HP: 0
   localPlayer: 0
-  moveController: {fileID: 5278656439086062397}
---- !u!114 &5278656439086062397
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3362591354650287453}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: dcc6dcb8860a0004ebf084576f6d5ad2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::LocalMoveController
 --- !u!114 &6422355477893114301
 MonoBehaviour:
   m_ObjectHideFlags: 0
