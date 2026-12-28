@@ -16,6 +16,7 @@ public class PlayerInput : MonoBehaviour
     ActorScanner scanner;
     Actor target;
     LocalMoveController localMoveController;
+    SkillController skillController;
 
     void Start()
     {
@@ -23,6 +24,7 @@ public class PlayerInput : MonoBehaviour
         {
             player = p;
             localMoveController = GetComponent<LocalMoveController>();
+            skillController = GetComponent<SkillController>();
 
             if (!gameObject.TryGetComponent(out scanner))
             {
@@ -32,6 +34,13 @@ public class PlayerInput : MonoBehaviour
             }
 
             player.OnSpawned.Subscribe(_ => ResetInputState()).AddTo(this);
+            player.OnSnapshotChanged
+                .Select(snapshot => snapshot.State)
+                .DistinctUntilChanged()
+                .Where(state => state == ActorState.Skill)
+                .Subscribe(_ => ResetInputState())
+                .AddTo(this);
+            
             ResetInputState();
         }
         else
@@ -59,8 +68,12 @@ public class PlayerInput : MonoBehaviour
         if (player == null || !player.CanAct)
             return;
 
+        if (player.Snapshot.IsUninterruptible)
+            return;
+
         Span<PlayerInputCommand> commands = stackalloc PlayerInputCommand[]
         {
+            EvaluateSkillCommand(priority: 5),
             EvaluateAttackCommand(priority: 4, out var evaluatedAttackState),
             // EvaluateJumpCommand(priority: 3, evaluatedAttackState.IsAttacking),
             EvaluateMoveCommand(priority: 2)
@@ -93,11 +106,24 @@ public class PlayerInput : MonoBehaviour
 
     void SubmitFinalCommand(PlayerInputCommand command, ComboAttackState evaluatedAttackState)
     {
-        attackState = evaluatedAttackState;
+        if (command.State != ActorState.Skill)
+            attackState = evaluatedAttackState;
 
         SkillCommand? skillCommand = null;
         switch (command.State)
         {
+            case ActorState.Skill:
+                if (skillController == null)
+                    return;
+
+                command.LookRotation = GetTargetLookRotation(skillController.GetSkillRange(command.SkillSlotNumber));
+                if (!skillController.TryCreateSkillCommand(
+                        command.SkillSlotNumber, command.LookRotation, out var castCommand))
+                    return;
+
+                skillCommand = castCommand;
+                break;
+
             case ActorState.Attack:
                 command.LookRotation = GetTargetLookRotation(player.GetAttackRange());
                 skillCommand = CreateAttackCommand();
@@ -110,6 +136,29 @@ public class PlayerInput : MonoBehaviour
 
         var combo = command.State == ActorState.Attack ? attackState.Combo : 0;
         FakeGameServer.SubmitInput(player.EntityID, command, combo, skillCommand);
+    }
+
+    PlayerInputCommand EvaluateSkillCommand(int priority)
+    {
+        var slotNumber = IsSkillPressed();
+        return new PlayerInputCommand
+        {
+            IsActive = skillController != null && skillController.CanRequestSkill(slotNumber),
+            Priority = priority,
+            State = ActorState.Skill,
+            SkillSlotNumber = slotNumber
+        };
+    }
+
+    int IsSkillPressed()
+    {
+        if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1))
+            return 1;
+        if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2))
+            return 2;
+        if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3))
+            return 3;
+        return 0;
     }
 
     PlayerInputCommand EvaluateMoveCommand(int priority)

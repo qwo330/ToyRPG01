@@ -15,6 +15,7 @@ public abstract class Actor : MonoBehaviour
     public ActorSnapshot Snapshot { get; private set; }
     public bool IsDead { get; private set; }
     public bool IsSpawned { get; private set; }
+    public SkillController SkillController { get; private set; }
     public virtual bool CanAct => IsSpawned && isActiveAndEnabled && !IsDead && GameManager.Instance.IsPlaying;
 
     public Observable<ActorSpawnEvent> OnSpawned => spawnedSubject;
@@ -81,6 +82,8 @@ public abstract class Actor : MonoBehaviour
     protected virtual void Init()
     {
         IsInitialized = true;
+        if (TryGetComponent<SkillController>(out var skills))
+            SkillController = skills;
 
         actions.Clear();
         actions.AddRange(gameObject.GetComponents<IAction>());
@@ -98,6 +101,9 @@ public abstract class Actor : MonoBehaviour
         
         EntityID = gameObject.GetInstanceID();
         ResetActorSnapshot();
+
+        if (SkillController != null)
+            SkillController.Initialize();
 
         if (TryGetComponent(out actorAnimator))
         {
@@ -181,9 +187,16 @@ public abstract class Actor : MonoBehaviour
                     case AttackAction attack:
                         attack.ClearAttackState();
                         break;
+                    
+                    case SkillAction skill:
+                        skill.CancelCast();
+                        break;
                 }
             }
         }
+
+        if (SkillController != null)
+            SkillController.ClearCastState();
 
         if (!IsDead)
             ResetActorSnapshot();
@@ -358,6 +371,9 @@ public abstract class Actor : MonoBehaviour
     {
         if (ActorManager.HasInstance)
             ActorManager.Instance.CancelActorCommands(EntityID);
+
+        if (SkillController != null)
+            SkillController.ResetCooldowns();
 
         StopActions();
     }

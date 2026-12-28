@@ -8,10 +8,13 @@ public class ActorAnimator :  AnimationController
     static readonly int HashHit = Animator.StringToHash("Hit");
     static readonly int HashDie = Animator.StringToHash("Die");
 
-    protected virtual bool CanPlayAnimation =>
-        isActiveAndEnabled && Animator != null && Animator.isActiveAndEnabled;
+    [SerializeField] AnimationClip _skillMotionPlaceholder;
+
+    protected virtual bool CanPlayAnimation => isActiveAndEnabled && Animator != null && Animator.isActiveAndEnabled;
 
     Actor actor;
+    AnimatorOverrideController _skillOverrides;
+    AnimationClip _currentSkillMotion;
 
     void OnEnable()
     {
@@ -31,9 +34,25 @@ public class ActorAnimator :  AnimationController
         
         UpdateAnimation(actor.Snapshot);
     }
+
+    void OnDestroy()
+    {
+        if (_skillOverrides != null)
+            Destroy(_skillOverrides);
+    }
     
     public override void UpdateAnimation(ActorSnapshot snapshot)
     {
+        if (snapshot.State == ActorState.Skill && _skillOverrides != null && actor.SkillController != null)
+        {
+            var motion = actor.SkillController.GetMotion(snapshot.SkillID);
+            if (motion != null && motion != _currentSkillMotion)
+            {
+                _skillOverrides[_skillMotionPlaceholder] = motion;
+                _currentSkillMotion = motion;
+            }
+        }
+
         Animator.SetFloat(HashState, (float)snapshot.State);
         Animator.SetInteger(HashCombo, snapshot.Combo);
     }
@@ -66,6 +85,12 @@ public class ActorAnimator :  AnimationController
 
         if (Animator == null || actor == null)
             return;
+
+        if (_skillMotionPlaceholder != null)
+        {
+            _skillOverrides = new AnimatorOverrideController(Animator.runtimeAnimatorController);
+            Animator.runtimeAnimatorController = _skillOverrides;
+        }
 
         if (Animator.TryGetComponent(out AnimationEventDispatcher dispatcher) == false)
             dispatcher = Animator.gameObject.AddComponent<AnimationEventDispatcher>();

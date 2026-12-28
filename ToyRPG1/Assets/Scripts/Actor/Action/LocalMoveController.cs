@@ -38,7 +38,7 @@ public class LocalMoveController : MoveController
         var snapshot = Snapshot;
         if (snapshot.IsServerSnapshot)
         {
-            if (snapshot.State.IsStationary())
+            if (snapshot.State.IsStationary() || snapshot.State == ActorState.Skill)
                 MoveWithVelocity(Vector3.zero);
         }
         else

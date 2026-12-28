@@ -14,6 +14,8 @@ public struct ActorSnapshot
     public int Combo;
     public int SkillID;
 
+    public bool IsUninterruptible => State is ActorState.Skill;
+
     internal bool IsServerSnapshot;
     internal SkillCommand? SkillCommand;
 }

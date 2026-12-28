@@ -95,7 +95,7 @@ namespace FakeServer
             if (!_aiActors.TryGetValue(actor.EntityID, out var current) || current != motion)
                 return false;
 
-            return true;
+            return actor.SkillController?.IsUsingSkill != true && !actor.Snapshot.IsUninterruptible;
         }
 
         ActorSnapshot SimulateAIActor(AIActorMotion motion, Command input, SkillCommand? skillCommand, ActorManager manager)

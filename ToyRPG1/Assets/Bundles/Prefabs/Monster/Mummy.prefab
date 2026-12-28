@@ -120,6 +120,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: de49a9b9f88abee459f4cef7431961ea, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ActorAnimator
+  _skillMotionPlaceholder: {fileID: 0}
 --- !u!114 &5779692955824042382
 MonoBehaviour:
   m_ObjectHideFlags: 0

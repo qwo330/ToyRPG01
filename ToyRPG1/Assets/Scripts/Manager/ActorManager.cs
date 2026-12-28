@@ -135,6 +135,7 @@ public class ActorManager : SingletonMono<ActorManager>
                 continue;
 
             var command = snapshot.SkillCommand;
+            // 이전 요청의 시전 승인이 같은 프레임의 이동 예측보다 먼저 도착할 수 있다.
             if (!snapshot.IsServerSnapshot && !CanApplyLocalPrediction(actor, snapshot))
                 continue;
 
@@ -156,6 +157,7 @@ public class ActorManager : SingletonMono<ActorManager>
     {
         return actor is Player { IsLocalPlayer: true }
             && snapshot.State == ActorState.Move
-            && !snapshot.SkillCommand.HasValue;
+            && !snapshot.SkillCommand.HasValue
+            && !actor.Snapshot.IsUninterruptible;
     }
 }

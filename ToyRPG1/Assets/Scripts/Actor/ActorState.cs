@@ -6,6 +6,7 @@ public enum ActorState : byte
     Hit = 9,
     Dead = 10,
     Attack = 100,
+    Skill = 101,
 }
 
 public static class ActorStateExtensions

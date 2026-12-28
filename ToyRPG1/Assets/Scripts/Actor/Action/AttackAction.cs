@@ -42,6 +42,12 @@ public abstract class AttackAction : MonoBehaviour, IAttack
     public virtual void Apply(ActorSnapshot snapshot)
     {
         Snapshot = snapshot;
+        if (snapshot.IsUninterruptible)
+        {
+            ClearAttackState();
+            return;
+        }
+
         if (snapshot.State != ActorState.Attack || !CanProcess())
             return;
 
@@ -53,7 +59,7 @@ public abstract class AttackAction : MonoBehaviour, IAttack
     public virtual bool CanProcess()
     {
         return isActiveAndEnabled && Actor != null
-            && Actor.CanAct;
+            && Actor.CanAct && !Snapshot.IsUninterruptible;
     }
 
     public virtual void Process()

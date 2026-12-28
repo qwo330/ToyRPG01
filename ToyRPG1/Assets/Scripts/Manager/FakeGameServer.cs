@@ -14,7 +14,29 @@ namespace FakeServer
 
         internal static void SubmitInput(int entityID, PlayerInputCommand command, int combo, SkillCommand? skillCommand)
         {
+            if (command.State == ActorState.Skill)
+            {
+                if (skillCommand is { } cast)
+                    RequestCast(entityID, cast);
+                return;
+            }
+
             if (_inputHandler.TrySubmitInput(entityID, command, combo, skillCommand))
+                ScheduleResponse();
+        }
+
+        internal static bool RequestCast(int entityID, SkillCommand command)
+        {
+            if (!IsPlaying || !_inputHandler.TrySubmitCast(entityID, command))
+                return false;
+
+            ScheduleResponse();
+            return true;
+        }
+
+        internal static void RequestCastEnd(SkillCommand command, Quaternion rotation)
+        {
+            if (IsPlaying && _inputHandler.TrySubmitCastEnd(command, rotation))
                 ScheduleResponse();
         }
 

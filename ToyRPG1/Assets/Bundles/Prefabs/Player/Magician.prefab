@@ -48,6 +48,7 @@ GameObject:
   - component: {fileID: 6422355477893114301}
   - component: {fileID: 6758737162077734291}
   - component: {fileID: 563460630799906634}
+  - component: {fileID: 2680584664381363747}
   m_Layer: 3
   m_Name: Magician
   m_TagString: Player
@@ -135,6 +136,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: de49a9b9f88abee459f4cef7431961ea, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ActorAnimator
+  _skillMotionPlaceholder: {fileID: 7400000, guid: eb4cce11e0b642340a5e07cd051612e8, type: 2}
 --- !u!114 &5475447762189581824
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -201,6 +203,23 @@ MonoBehaviour:
   _duration: 0.1
   _intensity: 0.85
   _flashColor: {r: 1, g: 1, b: 1, a: 1}
+--- !u!114 &2680584664381363747
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3362591354650287453}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 20ecc96b07f90954abaae2c777c5c8c8, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SkillController
+  _attackPoint: {fileID: 4981659018673241104}
+  _slots:
+  - {fileID: 11400000, guid: 7f88b14e444b0e74c8f4ac35dbb291ac, type: 2}
+  - {fileID: 0}
+  - {fileID: 0}
 --- !u!1 &6269188950276475047
 GameObject:
   m_ObjectHideFlags: 0
