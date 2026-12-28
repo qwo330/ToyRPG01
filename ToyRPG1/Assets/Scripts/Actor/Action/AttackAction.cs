@@ -11,7 +11,7 @@ public interface IAttack : IAction
     void OnNormalAttackEvent();
 }
 
-public abstract class AttackAction : MonoBehaviour, IAttack, ISkillCommandHandler
+public abstract class AttackAction : MonoBehaviour, IAttack
 {
     public ActorSnapshot Snapshot { get; private set; }
     public int AttackPower => Actor.GetAttackPower();
@@ -21,7 +21,6 @@ public abstract class AttackAction : MonoBehaviour, IAttack, ISkillCommandHandle
     protected Actor Actor { get; private set; }
 
     readonly Queue<SkillCommand> pendingCommands = new();
-    uint lastHandledSequence;
 
     protected virtual void Awake()
     {
@@ -43,11 +42,18 @@ public abstract class AttackAction : MonoBehaviour, IAttack, ISkillCommandHandle
     public virtual void Apply(ActorSnapshot snapshot)
     {
         Snapshot = snapshot;
+        if (snapshot.State != ActorState.Attack || !CanProcess())
+            return;
+
+        if (snapshot.SkillCommand is { SkillID: 0 } command
+            && command.EntityID == Actor.EntityID)
+            pendingCommands.Enqueue(command);
     }
 
     public virtual bool CanProcess()
     {
-        return isActiveAndEnabled && Actor.CanAct;
+        return isActiveAndEnabled && Actor != null
+            && Actor.CanAct;
     }
 
     public virtual void Process()
@@ -57,18 +63,6 @@ public abstract class AttackAction : MonoBehaviour, IAttack, ISkillCommandHandle
 
         while (pendingCommands.Count > 0)
             ExecuteAttack(pendingCommands.Dequeue());
-    }
-
-    public void HandleSkillCommand(SkillCommand command)
-    {
-        if (!CanProcess())
-            return;
-
-        if (command.Sequence <= lastHandledSequence)
-            return;
-
-        lastHandledSequence = command.Sequence;
-        pendingCommands.Enqueue(command);
     }
 
     public abstract void OnNormalAttackEvent();

@@ -12,7 +12,6 @@ public abstract class MoveController : MonoBehaviour, IMove
     protected Actor Actor { get; private set; }
 
     CharacterController controller;
-    float gVelocity;
     Vector3 currentVelocity;
 
     void Awake()
@@ -37,7 +36,7 @@ public abstract class MoveController : MonoBehaviour, IMove
         Snapshot = snapshot;
 
         if (snapshot.State.IsStationary())
-            currentVelocity = Vector3.zero;
+            currentVelocity = new Vector3(0f, currentVelocity.y, 0f);
         else if (snapshot.State != ActorState.Move)
             ResetMotion();
     }
@@ -57,22 +56,17 @@ public abstract class MoveController : MonoBehaviour, IMove
         if (controller == null)
             return;
 
-        currentVelocity = Vector3.Lerp(currentVelocity, targetVelocity, Acceleration * Time.deltaTime);
+        currentVelocity = CalculateVelocity(currentVelocity, targetVelocity, Acceleration, controller.isGrounded);
+        controller.Move(currentVelocity * Time.deltaTime);
+    }
 
-        if (IsGrounded())
-        {
-            // 허공답보를 막기 위한 보정
-            gVelocity = GlobalValues.GroundedForce;
-        }
-        else
-        {
-            gVelocity += GlobalValues.Gravity * Time.deltaTime;
-        }
-
-        var motion = currentVelocity;
-        motion.y = gVelocity;
-
-        controller.Move(motion * Time.deltaTime);
+    internal static Vector3 CalculateVelocity(Vector3 velocity, Vector3 targetVelocity, float acceleration, bool grounded)
+    {
+        var result = Vector3.Lerp(velocity, targetVelocity, acceleration * Time.deltaTime);
+        result.y = grounded && velocity.y < 0f
+            ? GlobalValues.GroundedForce
+            : velocity.y + GlobalValues.Gravity * Time.deltaTime;
+        return result;
     }
 
     protected void SyncTransform(Vector3 position, Quaternion rotation)
@@ -104,7 +98,6 @@ public abstract class MoveController : MonoBehaviour, IMove
 
     protected void ResetMotion()
     {
-        gVelocity = 0f;
         currentVelocity = Vector3.zero;
     }
 
@@ -116,6 +109,4 @@ public abstract class MoveController : MonoBehaviour, IMove
         
         transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, RotSpeed * Time.deltaTime);
     }
-
-    bool IsGrounded() => controller.isGrounded && gVelocity < 0;
 }

@@ -1,3 +1,4 @@
+using FakeServer;
 using System;
 using R3;
 using UnityEngine;
@@ -9,14 +10,12 @@ public class PlayerInput : MonoBehaviour
     const int BasicAttackSkillID = 0;
 
     Camera Cam => Camera.main;
-    bool IsAttacking => attackState.IsAttacking;
 
     ComboAttackState attackState;
     Player player;
     ActorScanner scanner;
     Actor target;
     LocalMoveController localMoveController;
-    uint nextSkillSequence;
 
     void Start()
     {
@@ -42,6 +41,12 @@ public class PlayerInput : MonoBehaviour
         }
     }
 
+    void OnDisable()
+    {
+        if (player != null)
+            ResetInputState();
+    }
+
     void ResetInputState()
     {
         attackState = default;
@@ -56,45 +61,55 @@ public class PlayerInput : MonoBehaviour
 
         Span<PlayerInputCommand> commands = stackalloc PlayerInputCommand[]
         {
-            EvaluateAttackCommand(priority: 4),
-            // EvaluateJumpCommand(priority: 3),
+            EvaluateAttackCommand(priority: 4, out var evaluatedAttackState),
+            // EvaluateJumpCommand(priority: 3, evaluatedAttackState.IsAttacking),
             EvaluateMoveCommand(priority: 2)
         };
 
+        var finalCommand = SelectFinalCommand(commands);
+        SubmitFinalCommand(finalCommand, evaluatedAttackState);
+    }
+
+    PlayerInputCommand SelectFinalCommand(ReadOnlySpan<PlayerInputCommand> commands)
+    {
         var finalCommand = new PlayerInputCommand
         {
+            Priority = -1,
             State = ActorState.Idle,
             MoveDirection = Vector3.zero,
             LookRotation = transform.rotation
         };
 
-        var maxPriority = -1;
         for (var i = 0; i < commands.Length; i++)
         {
-            if (!commands[i].IsActive || commands[i].Priority <= maxPriority)
+            if (!commands[i].IsActive || commands[i].Priority <= finalCommand.Priority)
                 continue;
 
-            maxPriority = commands[i].Priority;
             finalCommand = commands[i];
         }
 
-        localMoveController.SubmitInput(finalCommand, attackState.Combo);
-        FakeGameServer.SubmitInput(player.EntityID, finalCommand, attackState.Combo);
+        return finalCommand;
+    }
 
-        if (attackState.IsComboStartedThisTick)
+    void SubmitFinalCommand(PlayerInputCommand command, ComboAttackState evaluatedAttackState)
+    {
+        attackState = evaluatedAttackState;
+
+        SkillCommand? skillCommand = null;
+        switch (command.State)
         {
-            ActorManager.Instance.AddSkillCommand(new SkillCommand
-            {
-                SourceID = player.EntityID,
-                Sequence = ++nextSkillSequence,
-                SkillID = BasicAttackSkillID,
-                ComboIndex = attackState.Combo,
-                Target = new SkillTarget
-                {
-                    Type = SkillTargetType.None
-                }
-            });
+            case ActorState.Attack:
+                command.LookRotation = GetTargetLookRotation(player.GetAttackRange());
+                skillCommand = CreateAttackCommand();
+                break;
+
+            case ActorState.Move:
+                localMoveController.SubmitInput(command);
+                break;
         }
+
+        var combo = command.State == ActorState.Attack ? attackState.Combo : 0;
+        FakeGameServer.SubmitInput(player.EntityID, command, combo, skillCommand);
     }
 
     PlayerInputCommand EvaluateMoveCommand(int priority)
@@ -132,26 +147,39 @@ public class PlayerInput : MonoBehaviour
         };
     }
     
-    PlayerInputCommand EvaluateAttackCommand(int priority)
+    PlayerInputCommand EvaluateAttackCommand(int priority, out ComboAttackState evaluatedAttackState)
     {
-        attackState.Tick(IsAttackPressed(), Time.deltaTime);
+        evaluatedAttackState = attackState;
+        evaluatedAttackState.Tick(IsAttackPressed(), Time.deltaTime);
         
         return new PlayerInputCommand
         {
-            IsActive = attackState.IsAttacking,
+            IsActive = evaluatedAttackState.IsAttacking,
             Priority = priority,
             State = ActorState.Attack,
             MoveDirection = Vector3.zero,
-            LookRotation = GetAttackLookRotation()
+            LookRotation = transform.rotation
         };
     }
 
-    Quaternion GetAttackLookRotation()
+    SkillCommand? CreateAttackCommand()
     {
-        if (!attackState.IsAttacking)
-            return transform.rotation;
+        if (!attackState.IsComboStartedThisTick)
+            return null;
 
-        var attackTarget = GetAttackTarget();
+        return new SkillCommand
+        {
+            EntityID = player.EntityID,
+            Sequence = player.NextCommandSequence(),
+            SkillID = BasicAttackSkillID,
+            ComboIndex = attackState.Combo,
+            Target = new SkillTarget { Type = SkillTargetType.None }
+        };
+    }
+
+    Quaternion GetTargetLookRotation(float range)
+    {
+        var attackTarget = GetTarget(range);
         if (attackTarget == null)
             return transform.rotation;
 
@@ -161,18 +189,25 @@ public class PlayerInput : MonoBehaviour
         return QuaternionExtensions.SafeLookRotation(direction, transform.rotation);
     }
 
-    Actor GetAttackTarget()
+    Actor GetTarget(float range)
     {
-        if (target != null && !target.IsDead)
+        if (IsInRange(target, range))
             return target;
 
-        target = scanner.GetTarget();
+        var candidate = scanner.GetTarget(range);
+        target = IsInRange(candidate, range) ? candidate : null;
         return target;
     }
 
-    PlayerInputCommand EvaluateJumpCommand(int priority)
+    bool IsInRange(Actor candidate, float range)
     {
-        var isJumping = !IsAttacking && Input.GetKeyDown(KeyCode.Space);
+        return candidate != null && !candidate.IsDead && range > 0f
+            && (candidate.transform.position - transform.position).sqrMagnitude <= range * range;
+    }
+
+    PlayerInputCommand EvaluateJumpCommand(int priority, bool isAttacking)
+    {
+        var isJumping = !isAttacking && Input.GetKeyDown(KeyCode.Space);
 
         return new PlayerInputCommand
         {

@@ -47,7 +47,6 @@ GameObject:
   - component: {fileID: 3175481266610234304}
   - component: {fileID: 535155573026961044}
   - component: {fileID: 54475350090876227}
-  - component: {fileID: 4681739731101559431}
   m_Layer: 6
   m_Name: BossGhost
   m_TagString: Monster
@@ -180,18 +179,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a908257f09158f5449e302e2073346e6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RemoteMoveController
---- !u!114 &4681739731101559431
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3175481266610234307}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: feed6cc245372df4ca87e872137a022e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::MonsterBrain
 --- !u!1 &6345594207980777419
 GameObject:
   m_ObjectHideFlags: 0

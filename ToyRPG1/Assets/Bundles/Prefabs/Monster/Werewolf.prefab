@@ -724,7 +724,6 @@ GameObject:
   - component: {fileID: 2308495801322460245}
   - component: {fileID: 5566814746150464359}
   - component: {fileID: 4868300461590255243}
-  - component: {fileID: 7008038305011270181}
   m_Layer: 6
   m_Name: Werewolf
   m_TagString: Monster
@@ -857,15 +856,3 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a908257f09158f5449e302e2073346e6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RemoteMoveController
---- !u!114 &7008038305011270181
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2308495801322460242}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: feed6cc245372df4ca87e872137a022e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::MonsterBrain

@@ -584,7 +584,6 @@ GameObject:
   - component: {fileID: 2095242223434124926}
   - component: {fileID: 3917170903607099618}
   - component: {fileID: 7942200166477650007}
-  - component: {fileID: 588827297177333873}
   - component: {fileID: 42629074873602776}
   m_Layer: 6
   m_Name: Zombie
@@ -701,18 +700,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a908257f09158f5449e302e2073346e6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RemoteMoveController
---- !u!114 &588827297177333873
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3513585684243436107}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: feed6cc245372df4ca87e872137a022e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::MonsterBrain
 --- !u!114 &42629074873602776
 MonoBehaviour:
   m_ObjectHideFlags: 0

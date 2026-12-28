@@ -3,7 +3,7 @@ using UnityEngine.Serialization;
 
 public class ActorScanner : MonoBehaviour
 {
-    [SerializeField] float scanRadius;
+    [SerializeField] float scanRadius = GlobalValues.DefaultTargetRange;
     [FormerlySerializedAs("targetLayer")]
     [SerializeField] LayerMask targetLayers;
     [SerializeField] int scanMaxCount = 10;
@@ -19,9 +19,9 @@ public class ActorScanner : MonoBehaviour
         EnsureTargetBuffer();
     }
 
-    public Actor GetTarget()
+    public Actor GetTarget(float? range = null)
     {
-        FindTargets();
+        FindTargets(range);
 
         Actor closest = null;
         var closestSqrDistance = float.PositiveInfinity;
@@ -48,11 +48,12 @@ public class ActorScanner : MonoBehaviour
         return closest;
     }
 
-    public void FindTargets()
+    public void FindTargets(float? range = null)
     {
         EnsureTargetBuffer();
 
-        if (scanRadius <= 0f || targetLayers.value == 0)
+        var radius = range ?? scanRadius;
+        if (radius <= 0f || targetLayers.value == 0)
         {
             targetCount = 0;
             return;
@@ -60,7 +61,7 @@ public class ActorScanner : MonoBehaviour
 
         targetCount = Physics.OverlapSphereNonAlloc(
             transform.position,
-            scanRadius,
+            radius,
             targets,
             targetLayers.value & ~GameLayers.DeadActorMask,
             QueryTriggerInteraction.Ignore);

@@ -1,488 +1,396 @@
 using UnityEngine;
 using Random = UnityEngine.Random;
 
-public enum MonsterAIState
+namespace FakeServer
 {
-    Idle,
-    Roaming,
-    Chase,
-    Attack,
-    Returning,
-}
-
-public class MonsterBrain : MonoBehaviour
-{
-    const float ArriveThresholdSqr = 0.04f; // 0.2f * 0.2f
-    const int BasicAttackSkillID = 0;
-
-    public float RoamRadius => Data.RoamRadius;
-    public float DetectRadius => Data.DetectRadius;
-    public float LeashRange => Data.LeashRange;
-    public float AttackRange => enemy.GetAttackRange();
-    public LayerMask TargetLayers => Data.TargetLayers;
-
-    protected EnemyData Data { get; private set; }
-
-    float RoamDelay => Data.NextRoamingTime;
-    float AttackCooldown => enemy.GetAttackCooldown();
-    bool HasMoveTarget => hasMoveTarget;
-    bool IsArrived => HasMoveTarget && GetHorizontalSqrDistance(transform.position, targetPosition) <= ArriveThresholdSqr;
-
-    MonsterAIState aiState;
-    Command lastCommand;
-
-    Vector3 homePoint;
-    Vector3 targetPosition;
-    Vector3 lastChaseTargetPosition;
-    bool hasMoveTarget;
-    bool isReady;
-
-    Actor target;
-    Enemy enemy;
-    ActorScanner scanner;
-
-    float nextRoamTime;
-    float nextAttackTime;
-    uint nextSkillSequence;
-
-    void Awake()
+    public enum MonsterAIState
     {
-        CacheComponents();
+        Idle,
+        Roaming,
+        Chase,
+        Attack,
+        Returning,
     }
 
-    void Start()
+    public class MonsterBrain : ServerActorBrain
     {
-        CacheComponents();
+        const float ArriveThresholdSqr = 0.04f; // 0.2f * 0.2f
+        const int BasicAttackSkillID = 0;
 
-        if (enemy == null)
+        public float RoamRadius => Data.RoamRadius;
+        public float DetectRadius => Data.DetectRadius;
+        public float LeashRange => Data.LeashRange;
+        public float AttackRange => Actor.GetAttackRange();
+        public LayerMask TargetLayers => Data.TargetLayers;
+
+        protected EnemyData Data { get; }
+
+        float RoamDelay => Data.NextRoamingTime;
+        float AttackCooldown => Actor.GetAttackCooldown();
+        bool HasMoveTarget => hasMoveTarget;
+        bool IsArrived => HasMoveTarget && GetHorizontalSqrDistance(Actor.transform.position, targetPosition) <= ArriveThresholdSqr;
+        internal override bool IsReady => Data != null && scanner != null;
+
+        readonly ActorScanner scanner;
+        MonsterAIState aiState;
+        Command lastCommand;
+        SkillCommand? _newSkillCommand;
+
+        Vector3 homePoint;
+        Vector3 targetPosition;
+        Vector3 lastChaseTargetPosition;
+        bool hasMoveTarget;
+
+        Actor target;
+
+        float nextRoamTime;
+        float nextAttackTime;
+
+        public MonsterBrain(Enemy enemy) : base(enemy)
         {
-            MyDebug.LogError($"Cannot find Enemy component on {gameObject.name}");
-            enabled = false;
-            return;
-        }
-
-        Init(enemy.EnemyData);
-        if (!isReady)
-        {
-            enabled = false;
-            return;
-        }
-
-        ResetBrain(transform.position);
-    }
-
-    void Update()
-    {
-        if (!isReady || !enemy.CanAct)
-            return;
-
-        UpdateKnownTarget();
-        UpdatePerception();
-        ChangeState(EvaluateTransition());
-        TickState();
-    }
-
-    public void Init(ActorData data)
-    {
-        CacheComponents();
-
-        if (data is not EnemyData enemyData)
-        {
-            MyDebug.LogError($"EnemyData is not set on {gameObject.name}");
-            enabled = false;
-            isReady = false;
-            return;
-        }
-
-        Data = enemyData;
-
-        if (scanner == null)
-        {
-            MyDebug.LogError($"Cannot find ActorScanner component on {gameObject.name}");
-            enabled = false;
-            isReady = false;
-            return;
-        }
-
-        ConfigureScanner();
-        isReady = true;
-    }
-
-    public void ResetBrain(Vector3 pos)
-    {
-        homePoint = pos;
-        ClearMoveTarget();
-        lastChaseTargetPosition = Vector3.zero;
-        target = null;
-        lastCommand = default;
-
-        aiState = MonsterAIState.Idle;
-        nextRoamTime = Time.time + RoamDelay;
-        nextAttackTime = 0f;
-    }
-
-    void CacheComponents()
-    {
-        if (enemy == null)
-            enemy = gameObject.GetComponent<Enemy>();
-
-        if (scanner == null)
-            scanner = gameObject.GetComponent<ActorScanner>();
-
-        isReady = enemy != null && scanner != null && Data != null;
-    }
-
-    void ConfigureScanner()
-    {
-        scanner.Configure(DetectRadius, TargetLayers);
-    }
-
-    void UpdateKnownTarget()
-    {
-        if (target.IsNullOrDestroyed() || target.IsDead)
-            target = null;
-    }
-
-    void UpdatePerception()
-    {
-        if (target != null || scanner == null || aiState == MonsterAIState.Returning)
-            return;
-
-        target = scanner.GetTarget();
-    }
-
-    MonsterAIState EvaluateTransition()
-    {
-        if (aiState == MonsterAIState.Returning)
-            return IsArrived ? MonsterAIState.Idle : MonsterAIState.Returning;
-
-        if (IsOutLeashRange())
-        {
-            target = null;
-            return MonsterAIState.Returning;
-        }
-
-        if (target != null)
-        {
-            return IsInAttackRange() ? MonsterAIState.Attack : MonsterAIState.Chase;
-        }
-
-        if (aiState == MonsterAIState.Roaming)
-            return IsArrived ? MonsterAIState.Idle : MonsterAIState.Roaming;
-
-        if (Time.time >= nextRoamTime)
-            return MonsterAIState.Roaming;
-
-        return MonsterAIState.Idle;
-    }
-
-    void ChangeState(MonsterAIState newState)
-    {
-        if (aiState == newState)
-            return;
-
-        aiState = newState;
-        EnterState(newState);
-    }
-
-    void EnterState(MonsterAIState state)
-    {
-        switch (state)
-        {
-            case MonsterAIState.Idle:
-                EnterIdle();
-                break;
-            case MonsterAIState.Roaming:
-                EnterRoaming();
-                break;
-            case MonsterAIState.Returning:
-                EnterReturning();
-                break;
-            case MonsterAIState.Chase:
-                SendChaseCommand(force: true);
-                break;
-            case MonsterAIState.Attack:
-                SendAttackCommand(force: true);
-                break;
-            default:
-                MyDebug.LogWarning($"Not Defined MonsterAIState: {state}");
-                EnterIdle();
-                break;
-        }
-    }
-
-    void TickState()
-    {
-        switch (aiState)
-        {
-            case MonsterAIState.Roaming:
-                TickRoaming();
-                break;
-
-            case MonsterAIState.Returning:
-                TickReturning();
-                break;
-
-            case MonsterAIState.Chase:
-                TickChase();
-                break;
-
-            case MonsterAIState.Attack:
-                TickAttack();
-                break;
-        }
-    }
-
-    void EnterIdle()
-    {
-        ClearMoveTarget();
-        nextRoamTime = Time.time + RoamDelay;
-        SendCommandIfChanged(Command.Idle(enemy));
-    }
-
-    void EnterRoaming()
-    {
-        SetMoveTarget(GetNextPosition());
-        SendMoveCommand(force: true);
-    }
-
-    void EnterReturning()
-    {
-        target = null;
-        SetMoveTarget(homePoint);
-        SendMoveCommand(force: true);
-    }
-
-    void TickRoaming()
-    {
-        if (!IsArrived)
-            return;
-
-        ChangeState(MonsterAIState.Idle);
-    }
-
-    void TickReturning()
-    {
-        if (!IsArrived)
-            return;
-
-        ChangeState(MonsterAIState.Idle);
-    }
-
-    void TickChase()
-    {
-        if (target == null)
-        {
-            ChangeState(IsOutLeashRange() ? MonsterAIState.Returning : MonsterAIState.Roaming);
-            return;
-        }
-
-        var pos = target.transform.position;
-        if (GetHorizontalSqrDistance(pos, lastChaseTargetPosition) < GlobalValues.HorizontalMoveToleranceSqr)
-            return;
-
-        SendChaseCommand();
-    }
-
-    void TickAttack()
-    {
-        if (target == null)
-        {
-            ChangeState(IsOutLeashRange() ? MonsterAIState.Returning : MonsterAIState.Roaming);
-            return;
-        }
-
-        if (Time.time < nextAttackTime)
-            return;
-
-        SendAttackCommand(force: true);
-    }
-
-    void SendMoveCommand(bool force = false)
-    {
-        var dir = targetPosition - transform.position;
-        dir.SetY(0);
-
-        var command = new Command
-        {
-            IsActive = true,
-            State = ActorState.Move,
-            MoveDirection = targetPosition,
-            LookRotation = QuaternionExtensions.SafeLookRotation(dir, transform.rotation)
-        };
-
-        SendCommandIfChanged(command, force);
-    }
-
-    void SetMoveTarget(Vector3 position)
-    {
-        targetPosition = position;
-        hasMoveTarget = true;
-    }
-
-    void ClearMoveTarget()
-    {
-        targetPosition = Vector3.zero;
-        hasMoveTarget = false;
-    }
-
-    void SendChaseCommand(bool force = false)
-    {
-        if (target == null)
-            return;
-
-        var pos = target.transform.position;
-        var dir = pos - transform.position;
-        dir.SetY(0);
-
-        var command = new Command
-        {
-            IsActive = true,
-            State = ActorState.Move,
-            MoveDirection = pos,
-            LookRotation = QuaternionExtensions.SafeLookRotation(dir, transform.rotation)
-        };
-
-        SendCommandIfChanged(command, force);
-        lastChaseTargetPosition = pos;
-    }
-
-    void SendAttackCommand(bool force = false)
-    {
-        if (target == null)
-            return;
-
-        var dir = target.transform.position - transform.position;
-        dir.SetY(0);
-
-        var command = new Command
-        {
-            State = ActorState.Attack,
-            MoveDirection = transform.position,
-            LookRotation = QuaternionExtensions.SafeLookRotation(dir, transform.rotation)
-        };
-
-        SendCommandIfChanged(command, force);
-        ActorManager.Instance.AddSkillCommand(new SkillCommand
-        {
-            SourceID = enemy.EntityID,
-            Sequence = ++nextSkillSequence,
-            SkillID = BasicAttackSkillID,
-            Target = new SkillTarget
+            Data = enemy.EnemyData;
+            scanner = enemy.GetComponent<ActorScanner>();
+            if (Data == null)
             {
-                Type = SkillTargetType.Actor,
-                ActorID = target.EntityID
+                MyDebug.LogError($"EnemyData is not set on {enemy.name}");
+                return;
             }
-        });
-        nextAttackTime = Time.time + AttackCooldown;
-    }
 
-    void SendCommandIfChanged(Command command, bool force = false)
-    {
-        if (!force && !ShouldSend(command))
-            return;
+            if (scanner == null)
+            {
+                MyDebug.LogError($"Cannot find ActorScanner component on {enemy.name}");
+                return;
+            }
 
-        ActorSnapshot snapshot = new()
+            scanner.Configure(DetectRadius, TargetLayers);
+            ResetBrain(enemy.transform.position);
+        }
+
+        internal override bool TryTick(out Command command, out SkillCommand? skillCommand)
         {
-            EntityID = enemy.EntityID,
-            Position = command.MoveDirection,
-            Rotation = command.LookRotation,
-            State = command.State
-        };
+            command = default;
+            skillCommand = null;
+            if (!IsReady || !Actor.CanAct)
+                return false;
 
-        ActorManager.Instance.AddSnapshot(snapshot);
-        lastCommand = command;
-    }
-
-    bool ShouldSend(Command command)
-    {
-        if (command.State != lastCommand.State)
+            _newSkillCommand = null;
+            UpdateKnownTarget();
+            UpdatePerception();
+            ChangeState(EvaluateTransition());
+            TickState();
+            command = lastCommand;
+            skillCommand = _newSkillCommand;
             return true;
+        }
 
-        if (GetHorizontalSqrDistance(command.MoveDirection, lastCommand.MoveDirection) > GlobalValues.HorizontalMoveToleranceSqr)
-            return true;
+        void ResetBrain(Vector3 pos)
+        {
+            homePoint = pos;
+            ClearMoveTarget();
+            lastChaseTargetPosition = Vector3.zero;
+            target = null;
+            lastCommand = Command.Idle(Actor);
+            _newSkillCommand = null;
 
-        if (Quaternion.Angle(command.LookRotation, lastCommand.LookRotation) > GlobalValues.CommandRotationToleranceDegrees)
-            return true;
+            aiState = MonsterAIState.Idle;
+            nextRoamTime = Time.time + RoamDelay;
+            nextAttackTime = 0f;
+        }
 
-        return false;
-    }
+        void UpdateKnownTarget()
+        {
+            if (target.IsNullOrDestroyed() || target.IsDead)
+                target = null;
+        }
 
-    Vector3 GetNextPosition()
-    {
-        var random = Random.insideUnitSphere * RoamRadius;
-        random.SetY(0);
+        void UpdatePerception()
+        {
+            if (target != null || scanner == null || aiState == MonsterAIState.Returning)
+                return;
 
-        return homePoint + random;
-    }
+            target = scanner.GetTarget();
+        }
 
-    bool IsOutLeashRange()
-    {
-        return GetHorizontalSqrDistance(transform.position, homePoint) > LeashRange * LeashRange;
-    }
+        MonsterAIState EvaluateTransition()
+        {
+            if (aiState == MonsterAIState.Returning)
+                return IsArrived ? MonsterAIState.Idle : MonsterAIState.Returning;
 
-    bool IsInAttackRange()
-    {
-        if (target == null)
+            if (IsOutLeashRange())
+            {
+                target = null;
+                return MonsterAIState.Returning;
+            }
+
+            if (target != null)
+            {
+                return IsInAttackRange() ? MonsterAIState.Attack : MonsterAIState.Chase;
+            }
+
+            if (aiState == MonsterAIState.Roaming)
+                return IsArrived ? MonsterAIState.Idle : MonsterAIState.Roaming;
+
+            if (Time.time >= nextRoamTime)
+                return MonsterAIState.Roaming;
+
+            return MonsterAIState.Idle;
+        }
+
+        void ChangeState(MonsterAIState newState)
+        {
+            if (aiState == newState)
+                return;
+
+            aiState = newState;
+            EnterState(newState);
+        }
+
+        void EnterState(MonsterAIState state)
+        {
+            switch (state)
+            {
+                case MonsterAIState.Idle:
+                    EnterIdle();
+                    break;
+                case MonsterAIState.Roaming:
+                    EnterRoaming();
+                    break;
+                case MonsterAIState.Returning:
+                    EnterReturning();
+                    break;
+                case MonsterAIState.Chase:
+                    SetChaseCommand(force: true);
+                    break;
+                case MonsterAIState.Attack:
+                    ClearMoveTarget();
+                    break;
+                default:
+                    MyDebug.LogWarning($"Not Defined MonsterAIState: {state}");
+                    EnterIdle();
+                    break;
+            }
+        }
+
+        void TickState()
+        {
+            switch (aiState)
+            {
+                case MonsterAIState.Roaming:
+                    TickRoaming();
+                    break;
+
+                case MonsterAIState.Returning:
+                    TickReturning();
+                    break;
+
+                case MonsterAIState.Chase:
+                    TickChase();
+                    break;
+
+                case MonsterAIState.Attack:
+                    TickAttack();
+                    break;
+            }
+        }
+
+        void EnterIdle()
+        {
+            ClearMoveTarget();
+            nextRoamTime = Time.time + RoamDelay;
+            SetCommandIfChanged(Command.Idle(Actor));
+        }
+
+        void EnterRoaming()
+        {
+            SetMoveTarget(GetNextPosition());
+            SetMoveCommand(force: true);
+        }
+
+        void EnterReturning()
+        {
+            target = null;
+            SetMoveTarget(homePoint);
+            SetMoveCommand(force: true);
+        }
+
+        void TickRoaming()
+        {
+            if (!IsArrived)
+                return;
+
+            ChangeState(MonsterAIState.Idle);
+        }
+
+        void TickReturning()
+        {
+            if (!IsArrived)
+                return;
+
+            ChangeState(MonsterAIState.Idle);
+        }
+
+        void TickChase()
+        {
+            if (target == null)
+            {
+                ChangeState(IsOutLeashRange() ? MonsterAIState.Returning : MonsterAIState.Roaming);
+                return;
+            }
+
+            var pos = target.transform.position;
+            if (GetHorizontalSqrDistance(pos, lastChaseTargetPosition) < GlobalValues.HorizontalMoveToleranceSqr)
+                return;
+
+            SetChaseCommand();
+        }
+
+        void TickAttack()
+        {
+            if (target == null)
+            {
+                ChangeState(IsOutLeashRange() ? MonsterAIState.Returning : MonsterAIState.Roaming);
+                return;
+            }
+
+            SetAttackCommand();
+        }
+
+        void SetMoveCommand(bool force = false)
+        {
+            var dir = targetPosition - Actor.transform.position;
+            dir.SetY(0);
+
+            var command = new Command
+            {
+                IsActive = true,
+                State = ActorState.Move,
+                MoveDirection = targetPosition,
+                LookRotation = QuaternionExtensions.SafeLookRotation(dir, Actor.transform.rotation)
+            };
+
+            SetCommandIfChanged(command, force);
+        }
+
+        void SetMoveTarget(Vector3 position)
+        {
+            targetPosition = position;
+            hasMoveTarget = true;
+        }
+
+        void ClearMoveTarget()
+        {
+            targetPosition = Vector3.zero;
+            hasMoveTarget = false;
+        }
+
+        void SetChaseCommand(bool force = false)
+        {
+            if (target == null)
+                return;
+
+            var pos = target.transform.position;
+            var dir = pos - Actor.transform.position;
+            dir.SetY(0);
+
+            var command = new Command
+            {
+                IsActive = true,
+                State = ActorState.Move,
+                MoveDirection = pos,
+                LookRotation = QuaternionExtensions.SafeLookRotation(dir, Actor.transform.rotation)
+            };
+
+            SetCommandIfChanged(command, force);
+            lastChaseTargetPosition = pos;
+        }
+
+        void SetAttackCommand()
+        {
+            if (target == null)
+                return;
+
+            if (Time.time < nextAttackTime)
+            {
+                if (lastCommand.State != ActorState.Attack)
+                    SetCommandIfChanged(Command.Idle(Actor));
+                return;
+            }
+
+            var dir = target.transform.position - Actor.transform.position;
+            dir.SetY(0);
+
+            var command = new Command
+            {
+                State = ActorState.Attack,
+                MoveDirection = Actor.transform.position,
+                LookRotation = QuaternionExtensions.SafeLookRotation(dir, Actor.transform.rotation)
+            };
+
+            var attackCommand = new SkillCommand
+            {
+                EntityID = Actor.EntityID,
+                Sequence = Actor.NextCommandSequence(),
+                SkillID = BasicAttackSkillID,
+                Target = new SkillTarget
+                {
+                    Type = SkillTargetType.Actor,
+                    ActorID = target.EntityID
+                }
+            };
+            SetCommandIfChanged(command, skillCommand: attackCommand);
+            nextAttackTime = Time.time + AttackCooldown;
+        }
+
+        void SetCommandIfChanged(Command command, bool force = false, SkillCommand? skillCommand = null)
+        {
+            if (!force && !skillCommand.HasValue && !HasCommandChanged(command))
+                return;
+
+            _newSkillCommand = skillCommand;
+            lastCommand = command;
+        }
+
+        bool HasCommandChanged(Command command)
+        {
+            if (command.State != lastCommand.State)
+                return true;
+
+            if (GetHorizontalSqrDistance(command.MoveDirection, lastCommand.MoveDirection) > GlobalValues.HorizontalMoveToleranceSqr)
+                return true;
+
+            if (Quaternion.Angle(command.LookRotation, lastCommand.LookRotation) > GlobalValues.CommandRotationToleranceDegrees)
+                return true;
+
             return false;
+        }
 
-        return GetHorizontalSqrDistance(target.transform.position, transform.position) <= AttackRange * AttackRange;
+        Vector3 GetNextPosition()
+        {
+            var random = Random.insideUnitSphere * RoamRadius;
+            random.SetY(0);
+
+            return homePoint + random;
+        }
+
+        bool IsOutLeashRange()
+        {
+            return GetHorizontalSqrDistance(Actor.transform.position, homePoint) > LeashRange * LeashRange;
+        }
+
+        bool IsInAttackRange()
+        {
+            if (target == null)
+                return false;
+
+            return GetHorizontalSqrDistance(target.transform.position, Actor.transform.position) <= AttackRange * AttackRange;
+        }
+
+        static float GetHorizontalSqrDistance(Vector3 a, Vector3 b)
+        {
+            var dx = a.x - b.x;
+            var dz = a.z - b.z;
+
+            return dx * dx + dz * dz;
+        }
     }
-
-    static float GetHorizontalSqrDistance(Vector3 a, Vector3 b)
-    {
-        var dx = a.x - b.x;
-        var dz = a.z - b.z;
-
-        return dx * dx + dz * dz;
-    }
-
-#if UNITY_EDITOR
-
-    static readonly Color AttackRangeGizmoColor = Color.red;
-    static readonly Color DetectRangeGizmoColor = Color.yellow;
-    static readonly Color LeashRangeGizmoColor = Color.green;
-
-    void OnDrawGizmos()
-    {
-        var data = GetGizmoData();
-        if (data == null)
-            return;
-
-        var attackRange = data.AttackRange;
-        var detectRadius = data.DetectRadius;
-        var leashRange = data.LeashRange;
-
-        DrawRangeGizmo(GetLeashGizmoCenter(), leashRange, LeashRangeGizmoColor);
-        DrawRangeGizmo(detectRadius, DetectRangeGizmoColor);
-        DrawRangeGizmo(attackRange, AttackRangeGizmoColor);
-    }
-
-    EnemyData GetGizmoData()
-    {
-        if (Data != null)
-            return Data;
-
-        return TryGetComponent(out Enemy e) ? e.EnemyData : null;
-    }
-
-    Vector3 GetLeashGizmoCenter()
-    {
-        return Application.isPlaying ? homePoint : transform.position;
-    }
-
-    void DrawRangeGizmo(float radius, Color color)
-    {
-        DrawRangeGizmo(transform.position, radius, color);
-    }
-
-    void DrawRangeGizmo(Vector3 center, float radius, Color color)
-    {
-        if (radius <= 0f)
-            return;
-
-        Gizmos.color = color;
-        Gizmos.DrawWireSphere(center, radius);
-    }
-#endif
 }

@@ -3,6 +3,7 @@ public static class GlobalValues
     public const float Gravity = -9.8f;
     public const float GroundedForce = -2f;
     public const float IgnoreDistance = 0.001f;
+    public const float DefaultTargetRange = 4f;
     
     public const float HorizontalRelocationThresholdSqr = 25f; // 5f * 5f
     public const float VerticalRelocationThreshold = 5f;

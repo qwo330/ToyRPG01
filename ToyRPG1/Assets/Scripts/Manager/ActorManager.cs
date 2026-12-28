@@ -1,3 +1,4 @@
+using FakeServer;
 using System.Collections.Generic;
 using UnityEngine.Pool;
 
@@ -5,7 +6,6 @@ public class ActorManager : SingletonMono<ActorManager>
 {
     readonly Dictionary<int, Actor> entities = new();
     readonly Queue<ActorSnapshot> buffers = new();
-    readonly List<SkillCommand> skillCommands = new();
 
     public int LocalPlayerID;
     
@@ -14,22 +14,6 @@ public class ActorManager : SingletonMono<ActorManager>
         if (!GameManager.Instance.IsPlaying)
             return;
 
-        ApplyPendingSnapshots();
-
-        foreach (var command in skillCommands)
-        {
-            if (!GameManager.Instance.IsPlaying)
-                break;
-
-            if (entities.TryGetValue(command.SourceID, out var actor))
-            {
-                actor.ApplySkillCommand(command);
-            }
-        }
-
-        skillCommands.Clear();
-
-        // 스킬 시작 상태를 적용한 뒤 액션을 실행한다.
         ApplyPendingSnapshots();
 
         using (ListPool<Actor>.Get(out var processingActors))
@@ -71,9 +55,21 @@ public class ActorManager : SingletonMono<ActorManager>
     public void ClearPendingCommands()
     {
         buffers.Clear();
-        skillCommands.Clear();
     }
     
+    internal void CancelActorCommands(int entityID)
+    {
+        FakeGameServer.ClearPendingInput(entityID);
+
+        var count = buffers.Count;
+        for (var i = 0; i < count; i++)
+        {
+            var snapshot = buffers.Dequeue();
+            if (snapshot.EntityID != entityID)
+                buffers.Enqueue(snapshot);
+        }
+    }
+
     public void AddActor(Actor actor)
     {
         if (entities.TryAdd(actor.EntityID, actor))
@@ -125,21 +121,6 @@ public class ActorManager : SingletonMono<ActorManager>
         return true;
     }
 
-    public bool AddSkillCommand(SkillCommand command)
-    {
-        if (!GameManager.Instance.IsPlaying)
-            return false;
-
-        if (entities.ContainsKey(command.SourceID) == false)
-        {
-            MyDebug.LogWarning($"Cannot find entity ID: {command.SourceID}");
-            return false;
-        }
-
-        skillCommands.Add(command);
-        return true;
-    }
-
     void ApplyPendingSnapshots()
     {
         while (buffers.TryDequeue(out var snapshot))
@@ -153,15 +134,28 @@ public class ActorManager : SingletonMono<ActorManager>
             if (!entities.TryGetValue(snapshot.EntityID, out var actor) || actor == null || !actor.CanAct)
                 continue;
 
-            if (snapshot.IsServerSnapshot && snapshot.ServerTick != 0)
-            {
-                if (snapshot.ServerTick <= actor.LastAppliedServerTick)
-                    continue;
+            var command = snapshot.SkillCommand;
+            if (!snapshot.IsServerSnapshot && !CanApplyLocalPrediction(actor, snapshot))
+                continue;
 
+            var hasServerTick = snapshot.IsServerSnapshot && snapshot.ServerTick != 0;
+            if (hasServerTick && snapshot.ServerTick <= actor.LastAppliedServerTick)
+                continue;
+
+            if (command.HasValue && !actor.TryAcceptCommand(command.Value))
+                continue;
+
+            if (hasServerTick)
                 actor.LastAppliedServerTick = snapshot.ServerTick;
-            }
 
             actor.ApplySnapshot(snapshot);
         }
+    }
+
+    static bool CanApplyLocalPrediction(Actor actor, ActorSnapshot snapshot)
+    {
+        return actor is Player { IsLocalPlayer: true }
+            && snapshot.State == ActorState.Move
+            && !snapshot.SkillCommand.HasValue;
     }
 }

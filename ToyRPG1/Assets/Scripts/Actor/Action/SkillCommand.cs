@@ -19,14 +19,9 @@ public struct SkillTarget
 
 public struct SkillCommand
 {
-    public int SourceID;
+    public int EntityID;
     public uint Sequence;
     public int SkillID;
     public int ComboIndex;
     public SkillTarget Target;
-}
-
-public interface ISkillCommandHandler
-{
-    public void HandleSkillCommand(SkillCommand command);
 }

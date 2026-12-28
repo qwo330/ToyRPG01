@@ -1,64 +1,72 @@
-using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
+using UnityEngine;
 using UnityEngine.Pool;
 
-internal static class FakeGameServer
+namespace FakeServer
 {
-    static readonly Dictionary<int, (PlayerInputCommand Command, int Combo)> pendingInputs = new();
-    static bool _responseScheduled;
-
-    internal static void SubmitInput(int entityID, PlayerInputCommand command, int combo)
+    internal static class FakeGameServer
     {
-        pendingInputs[entityID] = (command, combo);
-        if (_responseScheduled)
-            return;
+        static readonly ServerInputHandler _inputHandler = new();
+        static readonly ServerAIHandler _aiHandler = new();
+        static bool _responseScheduled;
 
-        PlayerLoopHelper.AddContinuation(PlayerLoopTiming.PreLateUpdate, SendSnapshots);
-        _responseScheduled = true;
-    }
+        static bool IsPlaying => ActorManager.HasInstance && GameManager.HasInstance && GameManager.Instance.IsPlaying;
 
-    static void ClearPendingInputs()
-    {
-        pendingInputs.Clear();
-    }
-
-    static void SendSnapshots()
-    {
-        _responseScheduled = false;
-        if (pendingInputs.Count == 0)
-            return;
-
-        if (!ActorManager.HasInstance)
+        internal static void SubmitInput(int entityID, PlayerInputCommand command, int combo, SkillCommand? skillCommand)
         {
-            ClearPendingInputs();
-            return;
+            if (_inputHandler.TrySubmitInput(entityID, command, combo, skillCommand))
+                ScheduleResponse();
         }
 
-        var manager = ActorManager.Instance;
-        using (ListPool<ActorSnapshot>.Get(out var snapshots))
+        internal static void ClearPendingInput(int entityID)
         {
-            foreach (var input in pendingInputs)
-            {
-                var actor = manager.GetActor(input.Key);
-                if (actor == null || !actor.CanAct)
-                    continue;
+            _inputHandler.ClearPendingInput(entityID);
+        }
 
-                var (command, combo) = input.Value;
-                snapshots.Add(new ActorSnapshot
-                {
-                    EntityID = input.Key,
-                    Position = actor.transform.position,
-                    Rotation = actor.transform.rotation,
-                    State = command.State,
-                    Combo = combo,
-                    IsServerSnapshot = true,
-                });
+        internal static void RegisterAIActor(Actor actor)
+        {
+            if (_aiHandler.TryRegisterAIActor(actor))
+                ScheduleResponse();
+        }
+
+        internal static void UnregisterAIActor(int entityID)
+        {
+            _aiHandler.UnregisterAIActor(entityID);
+        }
+
+        internal static void ScheduleTick()
+        {
+            if (_aiHandler.HasActors)
+                ScheduleResponse();
+        }
+
+        static void ScheduleResponse()
+        {
+            if (_responseScheduled)
+                return;
+
+            PlayerLoopHelper.AddContinuation(PlayerLoopTiming.PreLateUpdate, SendSnapshots);
+            _responseScheduled = true;
+        }
+
+        static void SendSnapshots()
+        {
+            _responseScheduled = false;
+            if (!IsPlaying)
+            {
+                _inputHandler.DiscardPendingInputs();
+                return;
             }
 
-            ClearPendingInputs();
-            
-            if (snapshots.Count > 0)
-                manager.AddSnapshots(snapshots);
+            var manager = ActorManager.Instance;
+            using (ListPool<ActorSnapshot>.Get(out var snapshots))
+            {
+                _inputHandler.CollectSnapshots(manager, snapshots);
+                _aiHandler.CollectSnapshots(manager, snapshots);
+
+                if (snapshots.Count > 0)
+                    manager.AddSnapshots(snapshots);
+            }
         }
     }
 }

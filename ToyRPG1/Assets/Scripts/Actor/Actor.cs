@@ -29,7 +29,8 @@ public abstract class Actor : MonoBehaviour
     internal uint LastAppliedServerTick { get; set; }
 
     readonly List<IAction> actions = new();
-    readonly List<ISkillCommandHandler> skillCommandHandlers = new();
+    readonly HashSet<IAction> _initializedActions = new();
+    readonly Queue<(IAction Action, bool Register)> _pendingActionChanges = new();
     readonly Dictionary<GameObject, int> originalLayers = new();
     readonly Subject<ActorSpawnEvent> spawnedSubject = new();
     readonly Subject<ActorDespawnEvent> despawnedSubject = new();
@@ -39,6 +40,9 @@ public abstract class Actor : MonoBehaviour
     readonly Subject<ActorSnapshot> snapshotChangedSubject = new();
 
     ActorAnimator actorAnimator;
+    int _actionIterationDepth;
+    uint _lastIssuedSequence;
+    uint _lastHandledSequence;
 
     void Awake()
     {
@@ -47,6 +51,12 @@ public abstract class Actor : MonoBehaviour
 
         MyDebug.LogError($"ActorData is not set on {gameObject.name}");
         gameObject.SetActive(false);
+    }
+
+    protected virtual void OnDisable()
+    {
+        if (IsSpawned)
+            ResetActionState();
     }
 
     void OnDestroy()
@@ -75,15 +85,13 @@ public abstract class Actor : MonoBehaviour
         actions.Clear();
         actions.AddRange(gameObject.GetComponents<IAction>());
 
-        skillCommandHandlers.Clear();
-        skillCommandHandlers.AddRange(gameObject.GetComponents<ISkillCommandHandler>());
-
         MaxHP = Data.MaxHP;
         HP = MaxHP;
 
-        foreach (var action in actions)
+        using (new ActionIterationScope(this))
         {
-            action.Init(Data);
+            foreach (var action in actions)
+                InitializeAction(action);
         }
 
         IsDead = false;
@@ -115,16 +123,36 @@ public abstract class Actor : MonoBehaviour
 
     public virtual float GetAcceleration() => Data.Acceleration;
 
+    internal uint NextCommandSequence()
+    {
+        return ++_lastIssuedSequence;
+    }
+
+    internal bool TryAcceptCommand(SkillCommand command)
+    {
+        if (command.EntityID != EntityID || command.Sequence <= _lastHandledSequence)
+            return false;
+
+        _lastHandledSequence = command.Sequence;
+        if (_lastIssuedSequence < command.Sequence)
+            _lastIssuedSequence = command.Sequence;
+        return true;
+    }
+
     public void ApplySnapshot(ActorSnapshot s)
     {
         if (!CanAct)
             return;
 
-        Snapshot = s;
+        // 새 액션 등록 시 이미 처리한 명령을 다시 전달하지 않는다.
+        var state = s;
+        state.SkillCommand = null;
+        Snapshot = state;
 
-        foreach (var action in actions)
+        using (new ActionIterationScope(this))
         {
-            action.Apply(Snapshot);
+            foreach (var action in actions)
+                action.Apply(s);
         }
 
         PublishSnapshotChanged();
@@ -135,33 +163,42 @@ public abstract class Actor : MonoBehaviour
         if (!isActiveAndEnabled)
             return;
 
-        foreach (var action in actions)
+        using (new ActionIterationScope(this))
         {
-            action.Process();
-        }
-    }
-
-    public void ApplySkillCommand(SkillCommand command)
-    {
-        if (!CanAct)
-            return;
-
-        foreach (var handler in skillCommandHandlers)
-        {
-            handler.HandleSkillCommand(command);
+            foreach (var action in actions)
+                action.Process();
         }
     }
 
     public void StopActions()
     {
-        foreach (var action in actions)
+        using (new ActionIterationScope(this))
         {
-            if (action is AttackAction attack)
-                attack.ClearAttackState();
+            foreach (var action in actions)
+            {
+                switch (action)
+                {
+                    case AttackAction attack:
+                        attack.ClearAttackState();
+                        break;
+                }
+            }
         }
 
         if (!IsDead)
             ResetActorSnapshot();
+    }
+
+    internal void RegisterAction(IAction action)
+    {
+        _pendingActionChanges.Enqueue((action, true));
+        ApplyPendingActionChanges();
+    }
+
+    internal void UnregisterAction(IAction action)
+    {
+        _pendingActionChanges.Enqueue((action, false));
+        ApplyPendingActionChanges();
     }
 
     protected void ResetActorSnapshot(ActorState state = ActorState.Idle)
@@ -179,10 +216,13 @@ public abstract class Actor : MonoBehaviour
             State = state
         };
 
-        foreach (var action in actions)
+        using (new ActionIterationScope(this))
         {
-            if (action is IMove move)
-                move.Apply(Snapshot);
+            foreach (var action in actions)
+            {
+                if (action is IMove move)
+                    move.Apply(Snapshot);
+            }
         }
 
         PublishSnapshotChanged();
@@ -265,6 +305,39 @@ public abstract class Actor : MonoBehaviour
         DespawnCore();
     }
 
+    void InitializeAction(IAction action)
+    {
+        if (_initializedActions.Add(action))
+            action.Init(Data);
+    }
+
+    void ApplyPendingActionChanges()
+    {
+        if (_actionIterationDepth > 0 || _pendingActionChanges.Count == 0)
+            return;
+
+        // Init과 Apply에서 이어지는 등록 요청도 같은 큐에서 순서대로 처리한다.
+        using (new ActionIterationScope(this))
+        {
+            while (_pendingActionChanges.Count > 0)
+            {
+                var (action, register) = _pendingActionChanges.Dequeue();
+                if (!register)
+                {
+                    actions.Remove(action);
+                    continue;
+                }
+
+                if (action.IsNullOrDestroyed() || actions.Contains(action))
+                    continue;
+
+                InitializeAction(action);
+                action.Apply(Snapshot);
+                actions.Add(action);
+            }
+        }
+    }
+
     void DespawnCore()
     {
         if (!IsSpawned)
@@ -275,9 +348,18 @@ public abstract class Actor : MonoBehaviour
             ActorManager.Instance.RemoveActor(this);
         
         var e = new ActorDespawnEvent(this, Snapshot);
+        ResetActionState();
         if (CombatEventProcessor.HasInstance)
             CombatEventProcessor.Instance.Process(e);
         despawnedSubject.OnNext(e);
+    }
+
+    void ResetActionState()
+    {
+        if (ActorManager.HasInstance)
+            ActorManager.Instance.CancelActorCommands(EntityID);
+
+        StopActions();
     }
 
     bool TryDead(Actor attacker, int previousHP, int damage)
@@ -346,6 +428,23 @@ public abstract class Actor : MonoBehaviour
     {
         snapshotChangedSubject.OnNext(Snapshot);
     }
+
+    readonly struct ActionIterationScope : System.IDisposable
+    {
+        readonly Actor _actor;
+
+        public ActionIterationScope(Actor actor)
+        {
+            _actor = actor;
+            _actor._actionIterationDepth++;
+        }
+
+        public void Dispose()
+        {
+            _actor._actionIterationDepth--;
+            _actor.ApplyPendingActionChanges();
+        }
+    }
 }
 
 struct Command
@@ -369,19 +468,4 @@ struct Command
             LookRotation = actor.transform.rotation
         };
     }
-}
-
-public enum EActorState
-{
-    None = 0,
-    Idle,
-    Run,
-    Jump,
-    Attack,
-    Hit,
-    Dead,
-
-    // player 외의 행동
-    StandBy = 100, // 대기 모션
-    Roam,
 }

@@ -15,7 +15,6 @@ GameObject:
   - component: {fileID: 3050909460189503108}
   - component: {fileID: 7253639806056413528}
   - component: {fileID: 2930280660167090902}
-  - component: {fileID: 2626163495894515370}
   m_Layer: 6
   m_Name: Skeleton
   m_TagString: Monster
@@ -148,18 +147,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a908257f09158f5449e302e2073346e6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RemoteMoveController
---- !u!114 &2626163495894515370
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3050909460189503111}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: feed6cc245372df4ca87e872137a022e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::MonsterBrain
 --- !u!1 &3050909460282007733
 GameObject:
   m_ObjectHideFlags: 0

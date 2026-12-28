@@ -1,15 +1,32 @@
+using FakeServer;
 using System;
 using UnityEngine;
 
 [RequireComponent(typeof(RemoteMoveController))]
-[RequireComponent(typeof(MonsterBrain))]
 public class Enemy : Actor
 {
     public EnemyData EnemyData => Data as EnemyData;
 
     MyObjectPool<Enemy> pool;
     Action<Enemy> released;
-    MonsterBrain brain;
+
+#if UNITY_EDITOR
+    Vector3 _spawnPosition;
+#endif
+
+    void OnEnable()
+    {
+        if (IsSpawned && !IsDead)
+            RegisterServerAIActor();
+    }
+
+    protected override void OnDisable()
+    {
+        if (IsSpawned)
+            FakeGameServer.UnregisterAIActor(EntityID);
+
+        base.OnDisable();
+    }
 
     protected override void Init()
     {
@@ -29,13 +46,16 @@ public class Enemy : Actor
         pool = sourcePool;
         released = onReleased;
 
-        if (brain != null)
-        {
-            brain.Init(EnemyData);
-            brain.ResetBrain(spawnPoint);
-        }
+        Spawn();
+    }
+
+    public override void Spawn()
+    {
+        if (IsSpawned)
+            return;
 
         base.Spawn();
+        RegisterServerAIActor();
     }
 
     protected override void OnDeathAnimationEnd()
@@ -74,8 +94,36 @@ public class Enemy : Actor
 
         if (!TryGetComponent<RemoteMoveController>(out _))
             gameObject.AddComponent<RemoteMoveController>();
-
-        if (brain == null && !TryGetComponent(out brain))
-            brain = gameObject.AddComponent<MonsterBrain>();
     }
+
+    void RegisterServerAIActor()
+    {
+#if UNITY_EDITOR
+        _spawnPosition = transform.position;
+#endif
+        FakeGameServer.RegisterAIActor(this);
+    }
+
+#if UNITY_EDITOR
+    void OnDrawGizmos()
+    {
+        var data = EnemyData;
+        if (data == null)
+            return;
+
+        var leashCenter = Application.isPlaying && IsSpawned ? _spawnPosition : transform.position;
+        DrawRangeGizmo(leashCenter, data.LeashRange, Color.green);
+        DrawRangeGizmo(transform.position, data.DetectRadius, Color.yellow);
+        DrawRangeGizmo(transform.position, data.AttackRange, Color.red);
+    }
+
+    static void DrawRangeGizmo(Vector3 center, float radius, Color color)
+    {
+        if (radius <= 0f)
+            return;
+
+        Gizmos.color = color;
+        Gizmos.DrawWireSphere(center, radius);
+    }
+#endif
 }

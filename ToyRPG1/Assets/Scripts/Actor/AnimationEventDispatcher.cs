@@ -13,7 +13,7 @@ public class AnimationEventDispatcher : MonoBehaviour
 
     public void OnNormalAttackEvent()
     {
-        if (_actor != null && _actor.IsDead)
+        if (_actor == null)
             return;
 
         _attack?.OnNormalAttackEvent();

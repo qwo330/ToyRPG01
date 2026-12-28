@@ -36,11 +36,14 @@ public class LocalMoveController : MoveController
         }
 
         var snapshot = Snapshot;
-        if (!snapshot.IsServerSnapshot)
+        if (snapshot.IsServerSnapshot)
         {
-            var targetVelocity = snapshot.State == ActorState.Move
-                ? snapshot.Position - transform.position
-                : Vector3.zero;
+            if (snapshot.State.IsStationary())
+                MoveWithVelocity(Vector3.zero);
+        }
+        else
+        {
+            var targetVelocity = snapshot.Position - transform.position;
             targetVelocity.y = 0f;
             MoveWithVelocity(targetVelocity);
             Rotate(snapshot.Rotation);
@@ -65,19 +68,17 @@ public class LocalMoveController : MoveController
         }
     }
     
-    internal void SubmitInput(PlayerInputCommand command, int combo)
+    internal void SubmitInput(PlayerInputCommand command)
     {
-        var targetPosition = transform.position;
-        if (command.State == ActorState.Move)
-            targetPosition += command.MoveDirection * WalkSpeed;
+        if (command.State != ActorState.Move)
+            return;
 
         ActorManager.Instance.AddSnapshot(new ActorSnapshot
         {
             EntityID = Actor.EntityID,
-            Position = targetPosition,
+            Position = transform.position + command.MoveDirection * WalkSpeed,
             Rotation = command.LookRotation,
-            State = command.State,
-            Combo = combo,
+            State = ActorState.Move
         });
     }
 }

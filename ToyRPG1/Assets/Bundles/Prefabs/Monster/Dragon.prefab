@@ -15,7 +15,6 @@ GameObject:
   - component: {fileID: 710681447590902564}
   - component: {fileID: 8416727928307622036}
   - component: {fileID: 8813102442399126649}
-  - component: {fileID: 890219353246820697}
   m_Layer: 6
   m_Name: Dragon
   m_TagString: Monster
@@ -148,18 +147,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a908257f09158f5449e302e2073346e6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RemoteMoveController
---- !u!114 &890219353246820697
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 710681447590902567}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: feed6cc245372df4ca87e872137a022e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::MonsterBrain
 --- !u!1 &5375022530693186127
 GameObject:
   m_ObjectHideFlags: 0

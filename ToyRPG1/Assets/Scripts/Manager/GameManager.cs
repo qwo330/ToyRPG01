@@ -1,3 +1,4 @@
+using FakeServer;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -194,6 +195,9 @@ public class GameManager : SingletonMono<GameManager>
 
     void Update()
     {
+        if (IsPlaying)
+            FakeGameServer.ScheduleTick();
+
         GetPlayerInput();
     }
 
